@@ -9,6 +9,7 @@ import { extractHashtags } from "./calendar-format";
 import { db, ensureSchema } from "./db";
 import { metricsSnapshots, posts } from "./schema";
 import { desc, eq } from "drizzle-orm";
+import { invalidateLibrary } from "./library";
 
 export type ScrapedActivity = {
   activityId: string;
@@ -199,5 +200,6 @@ export async function ingestActivities(
     byActivity.set(item.activityId, match);
   }
 
+  if (!opts.dryRun) invalidateLibrary();
   return result;
 }

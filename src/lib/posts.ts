@@ -13,6 +13,7 @@ import {
 } from "./calendar-format";
 import { db, ensureSchema } from "./db";
 import { metricsSnapshots, posts } from "./schema";
+import { invalidateLibrary } from "./library";
 
 export type CreatePostInput = {
   title?: string;
@@ -90,6 +91,7 @@ export async function createScheduledPost(input: CreatePostInput) {
     topics: normalizeTopics(input.topics ?? []),
   });
 
+  invalidateLibrary();
   return getPost(id);
 }
 
@@ -112,6 +114,7 @@ export async function reschedulePost(
     })
     .where(eq(posts.id, postId));
 
+  invalidateLibrary();
   return getPost(postId);
 }
 
@@ -150,6 +153,7 @@ export async function updateScheduledPost(postId: string, input: UpdatePostInput
     })
     .where(eq(posts.id, postId));
 
+  invalidateLibrary();
   return getPost(postId);
 }
 
@@ -168,6 +172,7 @@ export async function movePostToDraft(postId: string) {
     .set({ status: "draft", updatedAt: new Date().toISOString() })
     .where(eq(posts.id, postId));
 
+  invalidateLibrary();
   return getPost(postId);
 }
 
@@ -177,5 +182,6 @@ export async function deletePost(postId: string) {
   await getPost(postId);
   await db.delete(metricsSnapshots).where(eq(metricsSnapshots.postId, postId));
   await db.delete(posts).where(eq(posts.id, postId));
+  invalidateLibrary();
   return { ok: true as const };
 }

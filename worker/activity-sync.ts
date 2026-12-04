@@ -7,7 +7,7 @@
 import type { Page } from "playwright";
 import { ingestActivities, type IngestResult, type ScrapedActivity } from "../src/lib/activity-ingest";
 import { getSetting, setSetting } from "../src/lib/settings";
-import { recordFollowerSnapshot } from "../src/lib/trends";
+import { backfillFollowersAtPublish, recordFollowerSnapshot } from "../src/lib/trends";
 import { withContext } from "./linkedin-browser";
 
 const LAST_RUN_KEY = "last_activity_sync_at";
@@ -30,12 +30,25 @@ export async function scrape(page: Page, opts: { maxScrolls: number; stopBefore?
   await page.goto(`https://www.linkedin.com/in/${slug}/recent-activity/all/`, {
     waitUntil: "domcontentloaded",
   });
-  if (/\/(login|authwall|checkpoint|uas\/)/.test(page.url())) {
-    throw new Error(`LinkedIn session expired (redirected to ${new URL(page.url()).pathname})`);
-  }
+  // The authwall redirect can happen client-side after domcontentloaded, so check again on timeout
+  const assertSignedIn = async () => {
+    const onWall = /\/(login|authwall|checkpoint|uas\/)/.test(page.url());
+    const loginForm = await page.locator('[data-id="sign-in-form"], form.join-form').count().catch(() => 0);
+    if (onWall || loginForm > 0) {
+      throw new Error(
+        `LinkedIn session expired (redirected to ${new URL(page.url()).pathname}) — run \`npm run session:capture\``,
+      );
+    }
+  };
+  await assertSignedIn();
   const vanity = /\/in\/([^/]+)/.exec(page.url())?.[1] ?? slug;
 
-  await page.waitForSelector(ANALYTICS_LINK, { timeout: 30_000 });
+  try {
+    await page.waitForSelector(ANALYTICS_LINK, { timeout: 30_000 });
+  } catch (err) {
+    await assertSignedIn();
+    throw err;
+  }
 
   let lastCount = 0;
   let stalls = 0;
@@ -152,6 +165,8 @@ export async function runActivitySync(opts: { dryRun?: boolean; maxScrolls?: num
       await setSetting("linkedin_followers", String(profile.followers));
       await recordFollowerSnapshot(profile.followers, "linkedin", at);
     }
+    // Attach the follower count to posts that don't have one yet (new inserts included)
+    await backfillFollowersAtPublish();
     // Fill the display name once; never overwrite what the user typed in Settings
     if (profile.name && !(await getSetting("profile_name"))) {
       await setSetting("profile_name", profile.name);

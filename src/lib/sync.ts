@@ -4,6 +4,7 @@ import { truncateCodePoints } from "@/lib/calendar-format";
 import { db, ensureSchema } from "@/lib/db";
 import { metricsSnapshots, posts } from "@/lib/schema";
 import { getSetting, getZernioConfig, setSetting } from "@/lib/settings";
+import { invalidateLibrary } from "@/lib/library";
 import { recordFollowerSnapshot } from "@/lib/trends";
 import {
   getZernioAccount,
@@ -235,6 +236,7 @@ export async function syncFromZernio(): Promise<SyncResult> {
     }
   }
 
+  invalidateLibrary();
   return {
     ok: warnings.length === 0 || followers != null || postsImported > 0,
     followers,
@@ -296,6 +298,7 @@ export async function syncMetricsForPost(postId: string) {
     engagementRate,
     rawJson: JSON.stringify(analytics),
   });
+  invalidateLibrary();
 }
 
 export async function syncAllRecentMetrics() {

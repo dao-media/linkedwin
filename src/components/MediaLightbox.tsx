@@ -73,6 +73,8 @@ export function MediaThumbButton({
         <img
           src={url}
           alt=""
+          loading="lazy"
+          decoding="async"
           className="size-full object-cover"
         />
       ) : isVideo ? (
