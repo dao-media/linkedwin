@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import {
   lowercaseHashtagsInText,
   normalizePinnedComments,
+  truncateCodePoints,
 } from "./calendar-format";
 import { db, ensureSchema } from "./db";
 import { metricsSnapshots, posts } from "./schema";
@@ -74,7 +75,7 @@ export async function createScheduledPost(input: CreatePostInput) {
 
   await db.insert(posts).values({
     id,
-    title: input.title ?? content.slice(0, 80),
+    title: input.title ?? truncateCodePoints(content, 80),
     content,
     status: asDraft ? "draft" : "scheduled",
     scheduledFor: input.scheduledFor ?? null,
@@ -137,7 +138,7 @@ export async function updateScheduledPost(postId: string, input: UpdatePostInput
     .update(posts)
     .set({
       content,
-      title: post.title || content.slice(0, 80),
+      title: post.title || truncateCodePoints(content, 80),
       firstComment: firstComment ?? null,
       secondComment: secondComment ?? null,
       thirdComment: thirdComment ?? null,

@@ -7,6 +7,7 @@ import {
   formatCalendarDate,
   formatCompactNumber,
   formatHashtagLabel,
+  truncateCodePoints,
 } from "@/lib/calendar-format";
 
 export type HashtagPostSummary = {
@@ -31,7 +32,8 @@ const PAGE_SIZE = 25;
 function postLabel(post: HashtagPostSummary) {
   const raw = post.title?.trim() || post.content.trim();
   if (!raw) return "Untitled post";
-  return raw.length > 72 ? `${raw.slice(0, 72)}…` : raw;
+  const short = truncateCodePoints(raw, 72);
+  return short === raw ? raw : `${short}…`;
 }
 
 function postDate(post: HashtagPostSummary) {
