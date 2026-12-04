@@ -12,7 +12,6 @@ reads your own activity page and matches what went out to what you planned.
 - **Composer**: drafts with planned dates, pinned-comment drafts, media and quick-insert voice chips
 - **Calendar and Library**: plan, reschedule and browse everything you've written or published
 - **Overview and Data**: impressions, engagement rate, top hashtags and follower growth over time
-- **Radar and Engage**: curated niche posts and engagement ideas
 - **Activity sync**: a scheduled GitHub Action that pulls in your published posts and their metrics
 
 ## Set up your own LinkedWin (about 15 minutes)

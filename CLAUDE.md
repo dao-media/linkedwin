@@ -32,7 +32,7 @@ Every script imports `scripts/_env.ts` first so it loads `.env.local` (and hits 
 3. **Activity sync** (`worker/activity-sync.ts` scrape → `src/lib/activity-ingest.ts` upsert): new posts inserted; planned/lossy rows matched by caption (±7d planned, ±2d published) get the live caption, URL and `published`; metrics snapshotted when changed; followers + display name recorded
 4. **Profile & voice** (`src/lib/profile.ts`, settings keys `profile_name`, `profile_headline`, `voice_inserts`) — per-install, edited in Settings; client reads via `useProfile()`
 5. **Zernio** (optional): daily `/api/cron/metrics` no-ops without a key
-6. **Radar / Engage**: curated tables; score offline → `POST /api/engage`
+6. **Radar / Engage**: removed for now; `radar_posts` and `engage_recs` tables kept
 7. **Demo sandbox** (`sandbox/README.md`): same code on Cloudflare, read-only, redeployed on every push to `main`. Use `fetch("/api/…")` with a plain string so the sub-path prefix applies
 
 ## Env

@@ -9,7 +9,6 @@ import {
   RefreshCw,
   Save,
   Shield,
-  Tags,
   UserRound,
 } from "lucide-react";
 
@@ -35,7 +34,6 @@ type SettingsState = {
   sessionHealth: SessionHealth | string;
   linkedinSessionSet: boolean;
   sessionCorrupt?: boolean;
-  niches: string;
   linkedinFollowers: string;
   lastSyncedAt?: string | null;
 };
@@ -102,7 +100,6 @@ export function SettingsForm() {
   const [apiKey, setApiKey] = useState("");
   const [apiKeyDirty, setApiKeyDirty] = useState(false);
   const [accountId, setAccountId] = useState("");
-  const [niches, setNiches] = useState("");
   const [profileName, setProfileName] = useState("");
   const [profileHeadline, setProfileHeadline] = useState("");
   const [voiceBody, setVoiceBody] = useState("");
@@ -125,7 +122,6 @@ export function SettingsForm() {
         if (cancelled) return;
         setState(data);
         setAccountId(data.zernioAccountId ?? "");
-        setNiches(data.niches ?? "");
         setProfileName(data.profileName ?? "");
         setProfileHeadline(data.profileHeadline ?? "");
         setVoiceBody((data.voiceInserts?.body ?? []).join(" "));
@@ -153,7 +149,6 @@ export function SettingsForm() {
     )) as SettingsState;
     setState(data);
     setAccountId(data.zernioAccountId ?? "");
-    setNiches(data.niches ?? "");
         setProfileName(data.profileName ?? "");
         setProfileHeadline(data.profileHeadline ?? "");
         setVoiceBody((data.voiceInserts?.body ?? []).join(" "));
@@ -201,7 +196,6 @@ export function SettingsForm() {
           zernioApiKey:
             apiKeyDirty && apiKey.trim() ? apiKey.trim() : undefined,
           zernioAccountId: accountId,
-          niches,
           profileName,
           profileHeadline,
           voiceInserts: {
@@ -626,33 +620,6 @@ export function SettingsForm() {
             <input className={inputClass} value={voiceSignOff} onChange={(e) => setVoiceSignOff(e.target.value)} />
           </Field>
         </div>
-      </section>
-
-      <section className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5">
-        <div className="mb-4">
-          <h2 className="type-h5 flex items-center gap-2">
-            <Tags
-              className="size-4 text-[var(--accent)]"
-              strokeWidth={1.2}
-              aria-hidden
-            />
-            Niches
-          </h2>
-          <p className="type-p-m mt-1 text-[var(--muted)]">
-            Topics that guide Radar and Engage scoring context.
-          </p>
-        </div>
-        <Field
-          label="Niches"
-          hint="Comma-separated topics you publish around."
-        >
-          <input
-            className={inputClass}
-            value={niches}
-            onChange={(e) => setNiches(e.target.value)}
-            placeholder="AI agents, B2B content, Product ops"
-          />
-        </Field>
       </section>
 
       <div className="flex flex-wrap items-center gap-3">
