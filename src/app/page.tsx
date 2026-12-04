@@ -93,7 +93,13 @@ export default async function OverviewPage({
               No impression data yet
             </p>
           ) : (
-            <div className="flex h-44 items-end gap-1 rounded-lg bg-[var(--accent-soft)] p-4 sm:gap-2">
+            <div
+              className="flex h-44 items-end rounded-lg bg-[var(--accent-soft)] p-4"
+              // Gaps never take more than 30% of the width, so long ranges keep visible bars
+              style={{
+                columnGap: `min(0.5rem, ${30 / stats.impressionTrend.length}%)`,
+              }}
+            >
               {(() => {
                 const max = Math.max(
                   ...stats.impressionTrend.map((d) => d.impressions),
@@ -139,8 +145,8 @@ export default async function OverviewPage({
           />
           Recent posts
         </h2>
-        <div className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
-          <table className="w-full table-fixed text-left type-p-m">
+        <div className="@container overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+          <table className="w-full table-fixed text-left type-p-m @max-lg:stacked-table">
             <colgroup>
               <col />
               <col className="w-[8.5rem]" />
@@ -168,7 +174,7 @@ export default async function OverviewPage({
                     : null;
                 return (
                   <tr key={p.id} className="border-t border-[var(--line)]">
-                    <td className="px-4 py-3 align-middle text-left">
+                    <td className="basis-full px-4 py-3 align-middle text-left">
                       <div className="flex min-w-0 items-center gap-2.5">
                         {chip && (
                           <span className="type-chip inline-flex h-6 shrink-0 items-center rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 text-[var(--muted)]">
@@ -183,10 +189,16 @@ export default async function OverviewPage({
                         </span>
                       </div>
                     </td>
-                    <td className="px-4 py-3 align-middle text-left text-[var(--muted)]">
+                    <td
+                      data-label="Impressions"
+                      className="px-4 py-3 align-middle text-left text-[var(--muted)]"
+                    >
                       {formatCompactNumber(p.impressions)}
                     </td>
-                    <td className="px-4 py-3 align-middle text-left text-[var(--muted)]">
+                    <td
+                      data-label="Engagement"
+                      className="px-4 py-3 align-middle text-left text-[var(--muted)]"
+                    >
                       {p.engagement}
                     </td>
                   </tr>

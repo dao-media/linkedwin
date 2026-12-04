@@ -291,7 +291,7 @@ export function TrendsView({ data }: { data: Dashboard }) {
             {(leaders?.hashtags ?? []).map((row, i) => (
               <li
                 key={row.tag}
-                className="type-p-m flex items-center gap-3 py-2.5"
+                className="type-p-m flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5"
               >
                 <span className="type-btn-s w-6 shrink-0 text-[var(--muted)]">
                   {i + 1}

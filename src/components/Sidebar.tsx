@@ -7,11 +7,9 @@ import {
   ChartNoAxesCombined,
   LayoutDashboard,
   Library,
-  MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
   PenLine,
-  Radar,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -22,8 +20,6 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/composer", label: "Composer", icon: PenLine },
   { href: "/repository", label: "Content Library", icon: Library },
   { href: "/data", label: "Data", icon: ChartNoAxesCombined },
-  { href: "/radar", label: "Radar", icon: Radar },
-  { href: "/engage", label: "Engage", icon: MessageCircle },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

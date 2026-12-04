@@ -238,3 +238,45 @@ h6,
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+
+/*
+ * Turns table rows into wrapped cards. Pair with a container variant, e.g.
+ * `@max-3xl:stacked-table`. Cells with data-label keep their column name;
+ * `basis-full` gives a cell its own line (ignored while it's a table cell).
+ * Rows with data-no-metrics drop their labelled cells instead of listing dashes.
+ */
+@utility stacked-table {
+  display: block;
+
+  & colgroup,
+  & thead {
+    display: none;
+  }
+  & tbody {
+    display: block;
+  }
+  & tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 1rem;
+  }
+  & td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+  }
+  & td[colspan] {
+    flex-basis: 100%;
+    padding-block: 1.5rem;
+  }
+  & tr[data-no-metrics] td[data-label] {
+    display: none;
+  }
+  & td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--muted);
+    font-size: var(--type-p-s);
+  }
+}

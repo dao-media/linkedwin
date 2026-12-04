@@ -375,6 +375,7 @@ export function PostPreviewModal({
 
   return (
     <div
+      data-calendar-interactive
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
       role="dialog"
       aria-modal="true"
