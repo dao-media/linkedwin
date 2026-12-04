@@ -9,13 +9,11 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DateRangeSelect } from "@/components/DateRangeSelect";
+import { LocalDateChip } from "@/components/LocalDateChip";
 import { OverviewTopHashtags } from "@/components/OverviewTopHashtags";
 import { SetupChecklist } from "@/components/SetupChecklist";
 import { getOverviewStats } from "@/lib/analytics";
-import {
-  formatCalendarDateChip,
-  formatCompactNumber,
-} from "@/lib/calendar-format";
+import { formatCompactNumber } from "@/lib/calendar-format";
 import type { DateRangeId } from "@/lib/voice";
 import { DATE_RANGES } from "@/lib/voice";
 
@@ -165,20 +163,17 @@ export default async function OverviewPage({
             </thead>
             <tbody>
               {stats.recent.map((p) => {
-                const published = p.publishedAt
-                  ? new Date(p.publishedAt)
-                  : null;
-                const chip =
-                  published && !Number.isNaN(published.getTime())
-                    ? formatCalendarDateChip(published)
+                const publishedAt =
+                  p.publishedAt && !Number.isNaN(Date.parse(p.publishedAt))
+                    ? p.publishedAt
                     : null;
                 return (
                   <tr key={p.id} className="border-t border-[var(--line)]">
                     <td className="basis-full px-4 py-3 align-middle text-left">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        {chip && (
+                        {publishedAt && (
                           <span className="type-chip inline-flex h-6 shrink-0 items-center rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 text-[var(--muted)]">
-                            {chip}
+                            <LocalDateChip iso={publishedAt} />
                           </span>
                         )}
                         <span

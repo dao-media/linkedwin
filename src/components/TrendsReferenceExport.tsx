@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { BookOpen, ChevronDown, Download, Search, X } from "lucide-react";
 import { PeriodChips } from "@/components/PeriodChips";
+import { useTimeZone } from "@/components/TimeZoneProvider";
 import type { TrendsPostSummary } from "@/lib/trends-shared";
 import {
   MAX_COMMENTS_STEPS,
@@ -37,6 +38,7 @@ import {
   type ReferenceFilters,
   type ReferenceRankId,
 } from "@/lib/trends-export";
+import { inZone } from "@/lib/time-zone";
 import {
   LEADERS_PERIODS,
   periodsFor,
@@ -147,7 +149,14 @@ function ReferenceSelection({
     [candidates, selectedIds],
   );
 
-  const filename = buildReferenceFilename(filters, selectedPosts.length);
+  const timeZone = useTimeZone();
+  const currentFilename = () =>
+    buildReferenceFilename(
+      filters,
+      selectedPosts.length,
+      inZone(new Date(), timeZone),
+    );
+  const filename = currentFilename();
 
   function toggle(id: string) {
     setSelectedIds((prev) => {
@@ -160,11 +169,8 @@ function ReferenceSelection({
 
   function exportMd() {
     if (selectedPosts.length === 0) return;
-    const md = buildReferenceMarkdown(selectedPosts, filters);
-    downloadTextFile(
-      buildReferenceFilename(filters, selectedPosts.length),
-      md,
-    );
+    const md = buildReferenceMarkdown(selectedPosts, filters, timeZone);
+    downloadTextFile(currentFilename(), md);
   }
 
   return (
@@ -215,7 +221,7 @@ function ReferenceSelection({
                   {post.title}
                 </span>
                 <span className="type-btn-s inline-flex shrink-0 items-center gap-1.5 tabular-nums text-[var(--muted)]">
-                  {formatReferenceMetric(post, rankBy)}
+                  {formatReferenceMetric(post, rankBy, timeZone)}
                   {rankBy === "engagement" ? (
                     <span className="type-chip rounded border border-[var(--line)] bg-[var(--bg)] px-1.5 py-0.5 text-[var(--muted)]">
                       {post.engagementRate.toFixed(1)}%

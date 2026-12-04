@@ -3,6 +3,7 @@ import {
   formatCompactNumber,
   formatLibraryDate,
 } from "@/lib/calendar-format";
+import { inZone } from "@/lib/time-zone";
 import type { TrendsPostSummary } from "@/lib/trends-shared";
 import {
   TRENDS_PERIODS,
@@ -155,7 +156,7 @@ function postMatchesKeyword(post: TrendsPostSummary, keyword: string) {
 }
 
 /** Filesystem-safe time (colon is illegal on macOS). Matches Figma preview style. */
-export function formatExportTimestamp(d = new Date()) {
+export function formatExportTimestamp(d: Date) {
   const mm = pad2(d.getMonth() + 1);
   const dd = pad2(d.getDate());
   const yyyy = d.getFullYear();
@@ -221,7 +222,7 @@ export function buildReferenceFilterSlug(
 export function buildReferenceFilename(
   filters: ReferenceFilters,
   selectedCount: number,
-  now = new Date(),
+  now: Date,
 ): string {
   const { date, time } = formatExportTimestamp(now);
   return `danelinkedin_${buildReferenceFilterSlug(filters, selectedCount)}_${date}_${time}.md`;
@@ -343,8 +344,9 @@ function metricLine(post: TrendsPostSummary): string {
 export function buildReferenceMarkdown(
   posts: TrendsPostSummary[],
   filters: ReferenceFilters,
-  now = new Date(),
+  timeZone?: string,
 ): string {
+  const now = inZone(Date.now(), timeZone);
   const periodLabel =
     TRENDS_PERIODS.find((p) => p.id === filters.period)?.label ?? filters.period;
   const rankLabel =
@@ -424,7 +426,7 @@ export function buildReferenceMarkdown(
 
   posts.forEach((post, i) => {
     const published = post.publishedAt
-      ? formatLibraryDate(new Date(post.publishedAt))
+      ? formatLibraryDate(inZone(post.publishedAt, timeZone))
       : "Unknown";
     const hashtags = extractHashtags(post.content, post.topics ?? "[]");
     lines.push(`### ${i + 1}. ${post.title || "Untitled"}`, "");
@@ -469,6 +471,7 @@ export function downloadTextFile(filename: string, content: string) {
 export function formatReferenceMetric(
   post: TrendsPostSummary,
   rankBy: ReferenceRankId,
+  timeZone?: string,
 ): string {
   switch (rankBy) {
     case "impressions":
@@ -485,7 +488,7 @@ export function formatReferenceMetric(
       return formatCompactNumber(post.sends);
     case "recent":
       return post.publishedAt
-        ? formatLibraryDate(new Date(post.publishedAt))
+        ? formatLibraryDate(inZone(post.publishedAt, timeZone))
         : "—";
     default:
       return "";

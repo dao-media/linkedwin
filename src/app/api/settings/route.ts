@@ -3,8 +3,9 @@ import {
   linkedInSessionIsSet,
   normalizeLinkedInSessionInput,
 } from "@/lib/linkedin-session";
-import { getProfile } from "@/lib/profile";
+import { getProfile, getTimeZone } from "@/lib/profile";
 import { getSetting, setSetting } from "@/lib/settings";
+import { isTimeZone } from "@/lib/time-zone";
 import { parseVoiceInserts } from "@/lib/voice";
 
 export async function GET() {
@@ -29,6 +30,7 @@ export async function GET() {
     profileName: (await getSetting("profile_name")) ?? "",
     profileHeadline: profile.headline,
     voiceInserts: profile.voice,
+    timeZone: (await getTimeZone()) ?? "",
     activitySync,
     zernioApiKeySet: Boolean(apiKey || process.env.ZERNIO_API_KEY),
     zernioAccountId:
@@ -59,6 +61,13 @@ export async function POST(req: Request) {
   }
   if (body.profileHeadline != null) {
     await setSetting("profile_headline", String(body.profileHeadline).trim());
+  }
+  if (body.timeZone != null) {
+    const timeZone = String(body.timeZone);
+    if (timeZone && !isTimeZone(timeZone)) {
+      return NextResponse.json({ error: "Unknown time zone" }, { status: 400 });
+    }
+    await setSetting("time_zone", timeZone);
   }
   if (body.voiceInserts != null) {
     await setSetting("voice_inserts", JSON.stringify(parseVoiceInserts(JSON.stringify(body.voiceInserts))));

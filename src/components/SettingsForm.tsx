@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,6 +12,7 @@ import {
   Shield,
   UserRound,
 } from "lucide-react";
+import { useTimeZone } from "@/components/TimeZoneProvider";
 
 type SessionHealth = "healthy" | "expired" | "unknown";
 
@@ -26,6 +28,7 @@ type ActivitySyncResult = {
 type SettingsState = {
   profileName: string;
   profileHeadline: string;
+  timeZone: string;
   voiceInserts: { body: string[]; structure: string[]; signOff: string[] };
   activitySync: ActivitySyncResult | null;
   zernioApiKeySet: boolean;
@@ -90,11 +93,17 @@ function Field({
 const inputClass =
   "type-p-m w-full rounded-lg border border-[var(--line)] bg-white px-3 py-2 outline-none focus:border-[var(--accent)]";
 
+function timeZoneLabel(timeZone: string) {
+  return timeZone.replaceAll("_", " ");
+}
+
 const SECRET_MASK = "••••••••••••••••••••••••••••••••";
 const SESSION_MASK =
   "••••••••••••••••••••••••••••••••••••••••••••••••••••\n••••••••••••••••••••••••••••••••••••••••••••••••••••\n••••••••••••••••  session JSON saved  ••••••••••••••••";
 
 export function SettingsForm() {
+  const router = useRouter();
+  const activeTimeZone = useTimeZone();
   const [loaded, setLoaded] = useState(false);
   const [state, setState] = useState<SettingsState | null>(null);
   const [apiKey, setApiKey] = useState("");
@@ -102,6 +111,7 @@ export function SettingsForm() {
   const [accountId, setAccountId] = useState("");
   const [profileName, setProfileName] = useState("");
   const [profileHeadline, setProfileHeadline] = useState("");
+  const [timeZone, setTimeZone] = useState("");
   const [voiceBody, setVoiceBody] = useState("");
   const [voiceStructure, setVoiceStructure] = useState("");
   const [voiceSignOff, setVoiceSignOff] = useState("");
@@ -124,6 +134,7 @@ export function SettingsForm() {
         setAccountId(data.zernioAccountId ?? "");
         setProfileName(data.profileName ?? "");
         setProfileHeadline(data.profileHeadline ?? "");
+        setTimeZone(data.timeZone ?? "");
         setVoiceBody((data.voiceInserts?.body ?? []).join(" "));
         setVoiceStructure((data.voiceInserts?.structure ?? []).join(" "));
         setVoiceSignOff((data.voiceInserts?.signOff ?? []).join(" "));
@@ -151,6 +162,7 @@ export function SettingsForm() {
     setAccountId(data.zernioAccountId ?? "");
         setProfileName(data.profileName ?? "");
         setProfileHeadline(data.profileHeadline ?? "");
+        setTimeZone(data.timeZone ?? "");
         setVoiceBody((data.voiceInserts?.body ?? []).join(" "));
         setVoiceStructure((data.voiceInserts?.structure ?? []).join(" "));
         setVoiceSignOff((data.voiceInserts?.signOff ?? []).join(" "));
@@ -198,6 +210,7 @@ export function SettingsForm() {
           zernioAccountId: accountId,
           profileName,
           profileHeadline,
+          timeZone,
           voiceInserts: {
             body: voiceBody.split(/\s+/).filter(Boolean),
             structure: voiceStructure.split(/\s+/).filter(Boolean),
@@ -217,6 +230,7 @@ export function SettingsForm() {
         return;
       }
       setMsg("Settings saved");
+      router.refresh(); // the layout passes the time zone to every page
       setApiKey("");
       setApiKeyDirty(false);
       setLinkedinSession("");
@@ -270,6 +284,11 @@ export function SettingsForm() {
       setSyncing(false);
     }
   }
+
+  const timeZones = useMemo(
+    () => [...new Set([...Intl.supportedValuesOf("timeZone"), "UTC"])],
+    [],
+  );
 
   if (!loaded) {
     return (
@@ -326,7 +345,7 @@ export function SettingsForm() {
           </div>
           <p className="type-p-s mt-2 text-[var(--muted)]">
             {state?.activitySync
-              ? `${new Date(state.activitySync.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · ${
+              ? `${new Date(state.activitySync.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: activeTimeZone })} · ${
                   state.activitySync.ok
                     ? `${state.activitySync.inserted ?? 0} new, ${state.activitySync.upgraded ?? 0} updated`
                     : state.activitySync.error
@@ -384,6 +403,7 @@ export function SettingsForm() {
                 {new Date(state.lastSyncedAt).toLocaleString(undefined, {
                   dateStyle: "medium",
                   timeStyle: "short",
+                  timeZone: activeTimeZone,
                 })}
                 {state.linkedinFollowers
                   ? ` · ${Number(state.linkedinFollowers).toLocaleString()} followers`
@@ -607,6 +627,25 @@ export function SettingsForm() {
               onChange={(e) => setProfileHeadline(e.target.value)}
               placeholder="What you do, in one line"
             />
+          </Field>
+          <Field
+            label="Time zone"
+            hint="Used for every date and time you see or schedule."
+          >
+            <select
+              className={inputClass}
+              value={timeZone}
+              onChange={(e) => setTimeZone(e.target.value)}
+            >
+              <option value="">
+                Automatic ({timeZoneLabel(Intl.DateTimeFormat().resolvedOptions().timeZone)})
+              </option>
+              {timeZones.map((tz) => (
+                <option key={tz} value={tz}>
+                  {timeZoneLabel(tz)}
+                </option>
+              ))}
+            </select>
           </Field>
         </div>
         <div className="mt-4 grid gap-4 md:grid-cols-3">

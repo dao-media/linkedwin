@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useTimeZone } from "@/components/TimeZoneProvider";
 import {
   formatCalendarDate,
   formatCompactNumber,
   formatHashtagLabel,
   truncateCodePoints,
 } from "@/lib/calendar-format";
+import { inZone } from "@/lib/time-zone";
 
 export type HashtagPostSummary = {
   id: string;
@@ -36,10 +38,10 @@ function postLabel(post: HashtagPostSummary) {
   return short === raw ? raw : `${short}…`;
 }
 
-function postDate(post: HashtagPostSummary) {
+function postDate(post: HashtagPostSummary, timeZone?: string) {
   const iso = post.publishedAt || post.scheduledFor;
   if (!iso) return "—";
-  return formatCalendarDate(new Date(iso));
+  return formatCalendarDate(inZone(iso, timeZone));
 }
 
 function impressionsOf(post: HashtagPostSummary) {
@@ -52,6 +54,7 @@ export function HashtagPostsModal({
   onClose,
 }: HashtagPostsModalProps) {
   const router = useRouter();
+  const timeZone = useTimeZone();
   const label = formatHashtagLabel(tag);
   const [page, setPage] = useState(0);
   const [pageTag, setPageTag] = useState(tag);
@@ -152,7 +155,7 @@ export function HashtagPostsModal({
                     {formatCompactNumber(post.impressions)}
                   </span>
                   <span className="mx-1.5 text-[var(--line)]">·</span>
-                  {postDate(post)}
+                  {postDate(post, timeZone)}
                 </span>
               </button>
             </li>

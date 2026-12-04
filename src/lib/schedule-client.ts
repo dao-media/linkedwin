@@ -1,13 +1,16 @@
+import { inZone, zonedTimeToIso } from "./time-zone";
+
 export async function patchPostSchedule(
   postId: string,
   date: string,
   time: string,
+  timeZone?: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!date || !time) {
     return { ok: false, error: "Pick a date and time" };
   }
   try {
-    const scheduledFor = new Date(`${date}T${time}:00`).toISOString();
+    const scheduledFor = zonedTimeToIso(date, time, timeZone);
     const res = await fetch(`/api/posts/${postId}/schedule`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -32,9 +35,12 @@ export async function patchPostSchedule(
   }
 }
 
-export function localDateKey(iso: string | null | undefined): string | null {
+export function localDateKey(
+  iso: string | null | undefined,
+  timeZone?: string,
+): string | null {
   if (!iso) return null;
-  const d = new Date(iso);
+  const d = inZone(iso, timeZone);
   if (Number.isNaN(d.getTime())) return null;
   return [
     d.getFullYear(),
@@ -43,9 +49,12 @@ export function localDateKey(iso: string | null | undefined): string | null {
   ].join("-");
 }
 
-export function localTimeValue(iso: string | null | undefined): string {
+export function localTimeValue(
+  iso: string | null | undefined,
+  timeZone?: string,
+): string {
   if (!iso) return "09:00";
-  const d = new Date(iso);
+  const d = inZone(iso, timeZone);
   if (Number.isNaN(d.getTime())) return "09:00";
   return [
     String(d.getHours()).padStart(2, "0"),

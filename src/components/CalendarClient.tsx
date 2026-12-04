@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CalendarDays, List, MousePointerClick } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import {
@@ -9,12 +9,14 @@ import {
 } from "@/components/CalendarTable";
 import { CalendarMonth } from "@/components/CalendarMonth";
 import type { HashtagPostSummary } from "@/components/HashtagPostsModal";
+import { useTimeZone } from "@/components/TimeZoneProvider";
 import { ViewToggleOption } from "@/components/ViewToggleOption";
+import { isCompleteStillVisible } from "@/lib/calendar-format";
 
 type ViewMode = "list" | "month";
 
 export function CalendarClient({
-  scheduled,
+  scheduled: candidates,
   drafts,
   libraryPosts,
 }: {
@@ -23,6 +25,17 @@ export function CalendarClient({
   libraryPosts: HashtagPostSummary[];
 }) {
   const [view, setView] = useState<ViewMode>("list");
+  // "Published today" depends on the viewer's time zone, so it's decided here, not on the server
+  const timeZone = useTimeZone();
+  const scheduled = useMemo(
+    () =>
+      candidates.filter(
+        (row) =>
+          row.status.toLowerCase() !== "published" ||
+          isCompleteStillVisible(row.publishedAt, timeZone),
+      ),
+    [candidates, timeZone],
+  );
 
   return (
     <AppShell

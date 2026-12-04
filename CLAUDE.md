@@ -30,7 +30,7 @@ Every script imports `scripts/_env.ts` first so it loads `.env.local` (and hits 
 1. **Composer** saves drafts / planned posts locally (`src/lib/posts.ts`). Status: `draft` → `scheduled` (= planned) → `published`
 2. **Calendar** reschedules planned posts (local only)
 3. **Activity sync** (`worker/activity-sync.ts` scrape → `src/lib/activity-ingest.ts` upsert): new posts inserted; planned/lossy rows matched by caption (±7d planned, ±2d published) get the live caption, URL and `published`; metrics snapshotted when changed; followers + display name recorded
-4. **Profile & voice** (`src/lib/profile.ts`, settings keys `profile_name`, `profile_headline`, `voice_inserts`) — per-install, edited in Settings; client reads via `useProfile()`
+4. **Profile & voice** (`src/lib/profile.ts`, settings keys `profile_name`, `profile_headline`, `voice_inserts`, `time_zone`) — per-install, edited in Settings; client reads via `useProfile()`. Format and enter dates with `useTimeZone()` + `src/lib/time-zone.ts`, never in server components
 5. **Zernio** (optional): daily `/api/cron/metrics` no-ops without a key
 6. **Radar / Engage**: removed for now; `radar_posts` and `engage_recs` tables kept
 7. **Demo sandbox** (`sandbox/README.md`): same code on Cloudflare, read-only, redeployed on every push to `main`. Use `fetch("/api/…")` with a plain string so the sub-path prefix applies

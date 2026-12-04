@@ -7,7 +7,6 @@ import {
   endOfMonth,
   endOfWeek,
   format,
-  isSameDay,
   isSameMonth,
   startOfMonth,
   startOfWeek,
@@ -22,6 +21,7 @@ import {
 import { PostPreviewModal } from "@/components/PostPreviewModal";
 import { RowActionButton } from "@/components/RowActionButton";
 import { ScheduleTimeModal } from "@/components/ScheduleTimeModal";
+import { useTimeZone } from "@/components/TimeZoneProvider";
 import {
   countFirstComments,
   formatCalendarTime,
@@ -34,6 +34,7 @@ import {
   localTimeValue,
   patchPostSchedule,
 } from "@/lib/schedule-client";
+import { inZone, zonedTimeToIso } from "@/lib/time-zone";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DRAG_TYPE = "application/x-linkedwin-post-id";
@@ -116,7 +117,11 @@ export function CalendarMonth({
   drafts: CalendarRow[];
 }) {
   const router = useRouter();
-  const [cursor, setCursor] = useState(() => startOfMonth(new Date()));
+  const timeZone = useTimeZone();
+  const todayKey = localDateKey(new Date().toISOString(), timeZone);
+  // Grid days are plain calendar dates, so "today" is converted to one too
+  const thisMonth = () => startOfMonth(new Date(`${todayKey}T00:00:00`));
+  const [cursor, setCursor] = useState(thisMonth);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingDrop | null>(null);
@@ -152,7 +157,7 @@ export function CalendarMonth({
   const postsByDate = useMemo(() => {
     const map = new Map<string, CalendarRow[]>();
     for (const row of shown.scheduled) {
-      const key = localDateKey(row.scheduledFor);
+      const key = localDateKey(row.scheduledFor, timeZone);
       if (!key) continue;
       const list = map.get(key) ?? [];
       list.push(row);
@@ -164,7 +169,7 @@ export function CalendarMonth({
       );
     }
     return map;
-  }, [shown.scheduled]);
+  }, [shown.scheduled, timeZone]);
 
   const days = useMemo(() => {
     const start = startOfWeek(startOfMonth(cursor));
@@ -187,7 +192,7 @@ export function CalendarMonth({
     setPending({
       post,
       date,
-      initialTime: localTimeValue(post.scheduledFor),
+      initialTime: localTimeValue(post.scheduledFor, timeZone),
     });
   }
 
@@ -195,7 +200,12 @@ export function CalendarMonth({
     if (!pending) return;
     setSaving(true);
     setError(null);
-    const result = await patchPostSchedule(pending.post.id, pending.date, time);
+    const result = await patchPostSchedule(
+      pending.post.id,
+      pending.date,
+      time,
+      timeZone,
+    );
     setSaving(false);
     if (!result.ok) {
       setError(result.error);
@@ -206,7 +216,7 @@ export function CalendarMonth({
       base: scheduled,
       moved: new Map(moved).set(
         post.id,
-        new Date(`${date}T${time}:00`).toISOString(),
+        zonedTimeToIso(date, time, timeZone),
       ),
     });
     setPending(null);
@@ -237,7 +247,7 @@ export function CalendarMonth({
           <button
             type="button"
             className="type-p-m rounded-md border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1"
-            onClick={() => setCursor(startOfMonth(new Date()))}
+            onClick={() => setCursor(thisMonth())}
           >
             Today
           </button>
@@ -264,7 +274,7 @@ export function CalendarMonth({
           {days.map((day) => {
             const key = format(day, "yyyy-MM-dd");
             const inMonth = isSameMonth(day, cursor);
-            const isToday = isSameDay(day, new Date());
+            const isToday = key === todayKey;
             const posts = postsByDate.get(key) ?? [];
             const isTarget = dropTarget === key;
 
@@ -309,7 +319,7 @@ export function CalendarMonth({
                 <div className="flex flex-col gap-1">
                   {posts.map((row) => {
                     const time = row.scheduledFor
-                      ? formatCalendarTime(new Date(row.scheduledFor))
+                      ? formatCalendarTime(inZone(row.scheduledFor, timeZone))
                       : "";
                     const dragging = draggingId === row.id;
                     const media = mediaLabel(row.mediaType, row.mediaUrl);
@@ -434,7 +444,7 @@ export function CalendarMonth({
                     </span>
                     <span className="type-p-s shrink-0 text-[var(--muted)]">
                       {row.scheduledFor
-                        ? format(new Date(row.scheduledFor), "MMM d")
+                        ? format(inZone(row.scheduledFor, timeZone), "MMM d")
                         : "No date"}
                     </span>
                     <span className="flex shrink-0 gap-1">

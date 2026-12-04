@@ -2,7 +2,6 @@ import { desc } from "drizzle-orm";
 import { CalendarClient } from "@/components/CalendarClient";
 import type { CalendarRow } from "@/components/CalendarTable";
 import type { HashtagPostSummary } from "@/components/HashtagPostsModal";
-import { isCompleteStillVisible } from "@/lib/calendar-format";
 import { db, ensureSchema } from "@/lib/db";
 import { metricsSnapshots, posts } from "@/lib/schema";
 
@@ -23,6 +22,9 @@ function toRow(p: typeof posts.$inferSelect): CalendarRow {
     thirdComment: p.thirdComment,
   };
 }
+
+/** Longest possible local day (25h when clocks go back). CalendarClient narrows it to today. */
+const TODAY_WINDOW_MS = 25 * 60 * 60 * 1000;
 
 export default async function CalendarPage() {
   await ensureSchema();
@@ -45,12 +47,13 @@ export default async function CalendarPage() {
 
   const drafts = all.filter((p) => p.status === "draft").map(toRow);
 
+  const todayCutoff = new Date().getTime() - TODAY_WINDOW_MS;
   const scheduled = all
     .filter((p) => {
       const s = p.status.toLowerCase();
       if (s === "draft") return false;
       if (s === "scheduled" || s === "failed" || s === "error") return true;
-      if (s === "published") return isCompleteStillVisible(p.publishedAt);
+      if (s === "published") return Date.parse(p.publishedAt ?? "") >= todayCutoff;
       return false;
     })
     .sort((a, b) => {
