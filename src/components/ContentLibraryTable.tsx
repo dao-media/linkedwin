@@ -93,6 +93,8 @@ function toPreviewStats(row: ContentLibraryRow): PostPreviewStats | null {
 }
 
 const ALL = "all";
+/** Rows rendered up front; more are added as the end of the table scrolls into view. */
+const PAGE_SIZE = 50;
 
 function toHashtagSummary(row: ContentLibraryRow): HashtagPostSummary {
   return {
@@ -148,6 +150,36 @@ export function ContentLibraryView({
     if (month === ALL) return rows;
     return rows.filter((row) => postMonthKey(row) === month);
   }, [month, rows]);
+
+  // Lazy rendering: start with one page per view, grow when the sentinel row is near
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [visibleFor, setVisibleFor] = useState(month);
+  if (visibleFor !== month) {
+    setVisibleFor(month);
+    setVisibleCount(PAGE_SIZE);
+  }
+  const highlightIndex = highlightId
+    ? filtered.findIndex((row) => row.id === highlightId)
+    : -1;
+  const renderCount = Math.max(visibleCount, highlightIndex + 1);
+  const visibleRows = filtered.slice(0, renderCount);
+  const hasMore = renderCount < filtered.length;
+  const sentinelRef = useRef<HTMLTableRowElement | null>(null);
+
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCount((n) => n + PAGE_SIZE);
+        }
+      },
+      { rootMargin: "600px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, renderCount]);
 
   const matchingHashtagPosts = useMemo(() => {
     if (!activeHashtag) return [];
@@ -309,7 +341,7 @@ export function ContentLibraryView({
               </tr>
             </thead>
             <tbody>
-              {filtered.map((row, index) => {
+              {visibleRows.map((row, index) => {
                 const highlighted = highlightId === row.id;
                 const when = formatLibraryDateTime(
                   row.publishedAt || row.scheduledFor || row.createdAt,
@@ -446,6 +478,16 @@ export function ContentLibraryView({
                   </tr>
                 );
               })}
+              {hasMore && (
+                <tr ref={sentinelRef} aria-hidden>
+                  <td
+                    colSpan={14}
+                    className="type-p-s px-4 py-4 text-center text-[var(--muted)]"
+                  >
+                    Loading more posts…
+                  </td>
+                </tr>
+              )}
               {filtered.length === 0 && (
                 <tr>
                   <td

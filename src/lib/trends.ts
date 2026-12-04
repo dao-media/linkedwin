@@ -32,6 +32,7 @@ export type {
   TrendsSeriesPoint,
   TrendsDashboard,
 } from "./trends-shared";
+import { invalidateLibrary } from "./library";
 export { formatFollowersDelta } from "./trends-shared";
 
 type PostMetrics = {
@@ -140,23 +141,57 @@ export async function recordFollowerSnapshot(
   });
 }
 
+const FOLLOWER_MATCH_WINDOW_MS = 3 * 86_400_000;
+
+/**
+ * Fill posts.followers_at_publish from the follower snapshot closest to each
+ * post's publish time (within ±3 days). Never overwrites an existing value.
+ */
+export async function backfillFollowersAtPublish(opts: { dryRun?: boolean } = {}) {
+  await ensureSchema();
+  const [snaps, missing] = await Promise.all([
+    db.select().from(followerSnapshots).orderBy(asc(followerSnapshots.capturedAt)).all(),
+    db
+      .select({ id: posts.id, publishedAt: posts.publishedAt, followersAtPublish: posts.followersAtPublish })
+      .from(posts)
+      .where(eq(posts.status, "published"))
+      .all(),
+  ]);
+  if (!snaps.length) return 0;
+  const times = snaps.map((s) => Date.parse(s.capturedAt));
+
+  let filled = 0;
+  for (const p of missing) {
+    if (p.followersAtPublish != null || !p.publishedAt) continue;
+    const t = Date.parse(p.publishedAt);
+    if (!Number.isFinite(t)) continue;
+    let best = -1;
+    for (let i = 0; i < times.length; i++) {
+      if (best === -1 || Math.abs(times[i] - t) < Math.abs(times[best] - t)) best = i;
+    }
+    if (best === -1 || Math.abs(times[best] - t) > FOLLOWER_MATCH_WINDOW_MS) continue;
+    filled += 1;
+    if (!opts.dryRun) {
+      await db.update(posts).set({ followersAtPublish: snaps[best].followers }).where(eq(posts.id, p.id));
+    }
+  }
+  if (filled && !opts.dryRun) invalidateLibrary();
+  return filled;
+}
+
 async function loadPublishedWithMetrics(): Promise<PostMetrics[]> {
   await ensureSchema();
-  const published = await db
-    .select()
-    .from(posts)
-    .where(eq(posts.status, "published"))
-    .all();
+  // Two queries total — a per-post snapshot lookup is one Turso round trip per row
+  const [published, allSnaps] = await Promise.all([
+    db.select().from(posts).where(eq(posts.status, "published")).all(),
+    db.select().from(metricsSnapshots).orderBy(desc(metricsSnapshots.capturedAt)).all(),
+  ]);
+  const latestSnap = new Map<string, (typeof allSnaps)[number]>();
+  for (const s of allSnaps) if (!latestSnap.has(s.postId)) latestSnap.set(s.postId, s);
 
   const out: PostMetrics[] = [];
   for (const post of published) {
-    const snap = await db
-      .select()
-      .from(metricsSnapshots)
-      .where(eq(metricsSnapshots.postId, post.id))
-      .orderBy(desc(metricsSnapshots.capturedAt))
-      .limit(1)
-      .get();
+    const snap = latestSnap.get(post.id);
     const impressions = snap?.impressions ?? 0;
     const likes = snap?.likes ?? 0;
     const comments = snap?.comments ?? 0;
