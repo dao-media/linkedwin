@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import {
   extractHashtags,
   normalizeHashtagKey,
+  truncateCodePoints,
 } from "./calendar-format";
 import { db, ensureSchema } from "./db";
 import {
@@ -206,7 +207,7 @@ export async function getOverviewStats(rangeId: DateRangeId = "30d") {
       const snap = latestByPost.get(p.id);
       return {
         id: p.id,
-        title: p.title || p.content.slice(0, 80),
+        title: p.title || truncateCodePoints(p.content, 80),
         publishedAt: p.publishedAt,
         impressions: snap?.impressions ?? 0,
         engagement:
