@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CheckCircle2, Circle } from "lucide-react";
 import { linkedInSessionIsSet } from "@/lib/linkedin-session";
+import { SANDBOX } from "@/lib/sandbox";
 import { getSetting } from "@/lib/settings";
 
 /** First-run guide on the Overview page; disappears once every step is done. */
@@ -34,7 +35,7 @@ export async function SetupChecklist() {
     },
   ];
 
-  if (steps.every((s) => s.done)) return null;
+  if (SANDBOX || steps.every((s) => s.done)) return null;
 
   return (
     <section className="mb-6 rounded-xl border border-[var(--line)] bg-[var(--accent-soft)] p-5">

@@ -1,7 +1,9 @@
 import { createClient, type Client } from "@libsql/client";
-import { drizzle } from "drizzle-orm/libsql";
+import { drizzle as drizzleD1 } from "drizzle-orm/d1";
+import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import fs from "node:fs";
 import path from "node:path";
+import { readOnlyD1, SANDBOX } from "./sandbox";
 import * as schema from "./schema";
 
 function resolveLibsqlConfig(): { url: string; authToken?: string } {
@@ -34,19 +36,18 @@ function resolveLibsqlConfig(): { url: string; authToken?: string } {
   return { url: `file:${dbPath}` };
 }
 
-const libsql = resolveLibsqlConfig();
+// The sandbox never opens libSQL, so it can't reach a real install's data.
+const client: Client | null = SANDBOX ? null : createClient(resolveLibsqlConfig());
 
-const client: Client = createClient({
-  url: libsql.url,
-  authToken: libsql.authToken,
-});
-
-export const db = drizzle(client, { schema });
+export const db = client
+  ? drizzle(client, { schema })
+  : (drizzleD1(readOnlyD1, { schema }) as unknown as LibSQLDatabase<typeof schema>);
 
 let migrated = false;
 
 export async function ensureSchema() {
-  if (migrated) return;
+  // The sandbox schema is rebuilt on every deploy (scripts/build-sandbox.ts)
+  if (migrated || !client) return;
   await client.executeMultiple(`
     CREATE TABLE IF NOT EXISTS posts (
       id TEXT PRIMARY KEY,

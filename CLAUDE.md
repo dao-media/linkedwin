@@ -23,7 +23,7 @@ Designed as a template: anyone clones it, adds their own Turso DB + LinkedIn ses
 | `npm run import:linkedin -- <xlsx>` | Import LinkedIn creator analytics export |
 | `npm run db:seed` | Demo data |
 
-Every script imports `scripts/_env.ts` first so it loads `.env.local` (and hits the same DB as the app).
+Every script imports `scripts/_env.ts` first so it loads `.env.local` (and hits the same DB as the app). Exception: `scripts/build-sandbox.ts` must never import it, so demo data can't reach a real DB.
 
 ## Architecture
 
@@ -33,6 +33,7 @@ Every script imports `scripts/_env.ts` first so it loads `.env.local` (and hits 
 4. **Profile & voice** (`src/lib/profile.ts`, settings keys `profile_name`, `profile_headline`, `voice_inserts`) — per-install, edited in Settings; client reads via `useProfile()`
 5. **Zernio** (optional): daily `/api/cron/metrics` no-ops without a key
 6. **Radar / Engage**: curated tables; score offline → `POST /api/engage`
+7. **Demo sandbox** (`sandbox/README.md`): same code on Cloudflare, read-only, redeployed on every push to `main`. Use `fetch("/api/…")` with a plain string so the sub-path prefix applies
 
 ## Env
 
