@@ -24,12 +24,18 @@ import {
   truncateCaption,
   type CalendarMediaKind,
 } from "@/lib/calendar-format";
-import { patchPostSchedule } from "@/lib/schedule-client";
+import {
+  localDateKey,
+  localTimeValue,
+  patchPostSchedule,
+} from "@/lib/schedule-client";
+import { inZone } from "@/lib/time-zone";
 import {
   HashtagPostsModal,
   type HashtagPostSummary,
 } from "@/components/HashtagPostsModal";
 import { HashtagList } from "@/components/HashtagList";
+import { LocalTime, useTimeZone } from "@/components/TimeZoneProvider";
 import {
   PostEditorModal,
   type PostEditorData,
@@ -60,21 +66,12 @@ export type CalendarRow = {
   thirdComment?: string | null;
 };
 
-function splitDateTime(iso: string | null) {
+function splitDateTime(iso: string | null, timeZone?: string) {
   if (!iso) return { date: "", time: "", displayDate: "", displayTime: "" };
-  const d = new Date(iso);
-  const date = [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    String(d.getDate()).padStart(2, "0"),
-  ].join("-");
-  const time = [
-    String(d.getHours()).padStart(2, "0"),
-    String(d.getMinutes()).padStart(2, "0"),
-  ].join(":");
+  const d = inZone(iso, timeZone);
   return {
-    date,
-    time,
+    date: localDateKey(iso, timeZone) ?? "",
+    time: localTimeValue(iso, timeZone),
     displayDate: formatCalendarDate(d),
     displayTime: formatCalendarTime(d),
   };
@@ -134,6 +131,7 @@ function PostTable({
     moveToDraft,
     deleteRow,
   } = edit;
+  const timeZone = useTimeZone();
 
   return (
     <div className="@container overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
@@ -164,6 +162,7 @@ function PostTable({
           {rows.map((row) => {
             const { date, time, displayDate, displayTime } = splitDateTime(
               row.scheduledFor,
+              timeZone,
             );
             const selected = selectedId === row.id;
             const editing = editingId === row.id;
@@ -221,11 +220,11 @@ function PostTable({
                   ) : (
                     <>
                       <div className={displayDate ? "" : "text-[var(--muted)]"}>
-                        {displayDate || "No date"}
+                        {displayDate ? <LocalTime>{displayDate}</LocalTime> : "No date"}
                       </div>
                       {displayTime ? (
                         <div className="type-p-s text-[var(--muted)]">
-                          {displayTime}
+                          <LocalTime>{displayTime}</LocalTime>
                         </div>
                       ) : null}
                       <button
@@ -387,6 +386,7 @@ export function CalendarTable({
   libraryPosts: HashtagPostSummary[];
 }) {
   const router = useRouter();
+  const timeZone = useTimeZone();
   const rootRef = useRef<HTMLDivElement>(null);
   const flipStateRef = useRef<ReturnType<typeof Flip.getState> | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -435,7 +435,7 @@ export function CalendarTable({
     async (postId: string, date: string, time: string) => {
       setSaving(true);
       setError(null);
-      const result = await patchPostSchedule(postId, date, time);
+      const result = await patchPostSchedule(postId, date, time, timeZone);
       setSaving(false);
       if (!result.ok) {
         setError(result.error);
@@ -443,7 +443,7 @@ export function CalendarTable({
       }
       return true;
     },
-    [],
+    [timeZone],
   );
 
   const commitCurrentEdit = useCallback(async () => {

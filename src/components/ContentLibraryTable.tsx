@@ -6,6 +6,7 @@ import {
   type HashtagPostSummary,
 } from "@/components/HashtagPostsModal";
 import { HashtagList } from "@/components/HashtagList";
+import { LocalTime, useTimeZone } from "@/components/TimeZoneProvider";
 import { HashtagTag } from "@/components/HashtagTag";
 import {
   MediaLightbox,
@@ -126,6 +127,7 @@ export function ContentLibraryView({
   highlightTag?: string | null;
 }) {
   const router = useRouter();
+  const timeZone = useTimeZone();
   const highlightRef = useRef<HTMLTableRowElement | null>(null);
   const [month, setMonth] = useState<string>(ALL);
   const [lightbox, setLightbox] = useState<MediaLightboxItem | null>(null);
@@ -138,7 +140,7 @@ export function ContentLibraryView({
     setActiveHighlightId(highlightId);
     if (highlightId) {
       const hit = rows.find((r) => r.id === highlightId);
-      const key = hit ? postMonthKey(hit) : null;
+      const key = hit ? postMonthKey(hit, timeZone) : null;
       if (key) setMonth(key);
     }
   }
@@ -146,19 +148,19 @@ export function ContentLibraryView({
   const months = useMemo(() => {
     const counts = new Map<string, number>();
     for (const row of rows) {
-      const key = postMonthKey(row);
+      const key = postMonthKey(row, timeZone);
       if (!key) continue;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return [...counts.entries()]
       .sort((a, b) => b[0].localeCompare(a[0]))
       .map(([key, count]) => ({ key, count, label: formatMonthLabel(key) }));
-  }, [rows]);
+  }, [rows, timeZone]);
 
   const filtered = useMemo(() => {
     if (month === ALL) return rows;
-    return rows.filter((row) => postMonthKey(row) === month);
-  }, [month, rows]);
+    return rows.filter((row) => postMonthKey(row, timeZone) === month);
+  }, [month, rows, timeZone]);
 
   // Lazy rendering: start with one page per view, grow when the sentinel row is near
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -326,6 +328,7 @@ export function ContentLibraryView({
                 const highlighted = highlightId === row.id;
                 const when = formatLibraryDateTime(
                   row.publishedAt || row.scheduledFor || row.createdAt,
+                  timeZone,
                 );
                 const engRate =
                   row.engRate != null ? `${row.engRate.toFixed(1)}%` : "—";
@@ -353,9 +356,11 @@ export function ContentLibraryView({
                     <td className="whitespace-nowrap px-2 py-2.5 text-left">
                       {when ? (
                         <div>
-                          <div>{when.date}</div>
+                          <div>
+                            <LocalTime>{when.date}</LocalTime>
+                          </div>
                           <div className="type-p-s text-[var(--muted)]">
-                            {when.time}
+                            <LocalTime>{when.time}</LocalTime>
                           </div>
                         </div>
                       ) : (

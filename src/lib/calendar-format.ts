@@ -1,3 +1,5 @@
+import { inZone } from "./time-zone";
+
 export type CalendarMediaKind =
   | "Image"
   | "Gif"
@@ -41,12 +43,15 @@ export function formatLibraryDate(d: Date): string {
   return `${mm}/${dd}/${yyyy}`;
 }
 
-export function formatLibraryDateTime(iso: string | null | undefined): {
+export function formatLibraryDateTime(
+  iso: string | null | undefined,
+  timeZone?: string,
+): {
   date: string;
   time: string;
 } | null {
   if (!iso) return null;
-  const d = new Date(iso);
+  const d = inZone(iso, timeZone);
   if (Number.isNaN(d.getTime())) return null;
   return {
     date: formatLibraryDate(d),
@@ -55,14 +60,17 @@ export function formatLibraryDateTime(iso: string | null | undefined): {
 }
 
 /** Month bucket key YYYY-MM from preferred post dates. */
-export function postMonthKey(p: {
-  publishedAt?: string | null;
-  scheduledFor?: string | null;
-  createdAt?: string | null;
-}): string | null {
+export function postMonthKey(
+  p: {
+    publishedAt?: string | null;
+    scheduledFor?: string | null;
+    createdAt?: string | null;
+  },
+  timeZone?: string,
+): string | null {
   const iso = p.publishedAt || p.scheduledFor || p.createdAt;
   if (!iso) return null;
-  const d = new Date(iso);
+  const d = inZone(iso, timeZone);
   if (Number.isNaN(d.getTime())) return null;
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
@@ -144,10 +152,11 @@ export function statusLabel(
 /** Complete posts drop off after the local calendar day they were published. */
 export function isCompleteStillVisible(
   publishedAt: string | null | undefined,
-  now = new Date(),
+  timeZone?: string,
 ): boolean {
   if (!publishedAt) return false;
-  const published = new Date(publishedAt);
+  const published = inZone(publishedAt, timeZone);
+  const now = inZone(Date.now(), timeZone);
   return (
     published.getFullYear() === now.getFullYear() &&
     published.getMonth() === now.getMonth() &&

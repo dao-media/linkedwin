@@ -17,6 +17,7 @@
     "sandbox:deploy": "npm run sandbox:build && opennextjs-cloudflare deploy ${SANDBOX_ROUTE:+--route \"$SANDBOX_ROUTE\"} && wrangler d1 execute linkedwin-sandbox --remote --yes --file data/sandbox/demo.sql"
   },
   "dependencies": {
+    "@date-fns/tz": "^1.5.0",
     "@gsap/react": "^2.1.2",
     "@libsql/client": "^0.17.4",
     "@neondatabase/serverless": "^1.1.0",

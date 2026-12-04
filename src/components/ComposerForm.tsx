@@ -13,7 +13,10 @@ import {
 } from "@/components/PinnedCommentsFields";
 import { VoiceInsertBar } from "@/components/VoiceInsertBar";
 import type { SavedFooter } from "@/lib/footers";
+import { useTimeZone } from "@/components/TimeZoneProvider";
 import { lowercaseHashtagsInText } from "@/lib/calendar-format";
+import { localDateKey } from "@/lib/schedule-client";
+import { inZone, zonedTimeToIso } from "@/lib/time-zone";
 import type { ComposerMediaType } from "@/lib/media-shared";
 
 type FooterModal =
@@ -24,6 +27,7 @@ type FooterModal =
 
 export function ComposerForm() {
   const router = useRouter();
+  const timeZone = useTimeZone();
   const [content, setContent] = useState("");
   /** Progressive fields: always one blank trail until 3 total. */
   const [comments, setComments] = useState<string[]>([""]);
@@ -43,12 +47,10 @@ export function ComposerForm() {
   const [footerError, setFooterError] = useState<string | null>(null);
 
   const defaultSchedule = useMemo(() => {
-    const d = new Date();
+    const d = inZone(new Date(), timeZone);
     d.setDate(d.getDate() + 1);
-    d.setHours(9, 0, 0, 0);
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }, []);
+    return `${localDateKey(d.toISOString(), timeZone)}T09:00`;
+  }, [timeZone]);
 
   useEffect(() => {
     let cancelled = false;
@@ -133,6 +135,11 @@ export function ComposerForm() {
     }
   }
 
+  function toIso(dateTime: string) {
+    const [date, time] = dateTime.split("T");
+    return zonedTimeToIso(date, time, timeZone);
+  }
+
   async function save(mode: "draft" | "schedule") {
     setSaving(mode);
     setError(null);
@@ -147,9 +154,9 @@ export function ComposerForm() {
           comments: comments.map((c) => c.trim()).filter(Boolean),
           scheduledFor:
             mode === "schedule"
-              ? new Date(when).toISOString()
+              ? toIso(when)
               : scheduledFor
-                ? new Date(scheduledFor).toISOString()
+                ? toIso(scheduledFor)
                 : undefined,
           topics: topics
             .split(",")
