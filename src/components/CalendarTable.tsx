@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FileEdit, Pencil, Save, Trash2, X } from "lucide-react";
+import {
+  CalendarClock,
+  FileEdit,
+  Maximize2,
+  Pencil,
+  Save,
+  Trash2,
+  Undo2,
+  X,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   countFirstComments,
@@ -20,11 +29,13 @@ import {
   HashtagPostsModal,
   type HashtagPostSummary,
 } from "@/components/HashtagPostsModal";
-import { HashtagTag } from "@/components/HashtagTag";
+import { HashtagList } from "@/components/HashtagList";
 import {
   PostEditorModal,
   type PostEditorData,
 } from "@/components/PostEditorModal";
+import { PostPreviewModal } from "@/components/PostPreviewModal";
+import { RowActionButton } from "@/components/RowActionButton";
 import {
   captureFlipState,
   playFlip,
@@ -89,6 +100,7 @@ type EditController = {
   saveCurrent: () => Promise<void>;
   openHashtag: (tag: string) => void;
   openEditor: (row: CalendarRow) => void;
+  openPreview: (row: CalendarRow) => void;
   moveToDraft: (row: CalendarRow) => Promise<void>;
   deleteRow: (row: CalendarRow) => Promise<void>;
 };
@@ -104,7 +116,6 @@ function PostTable({
   showScheduleAction?: boolean;
   edit: EditController;
 }) {
-  const colCount = showScheduleAction ? 10 : 9;
   const {
     selectedId,
     editingId,
@@ -119,38 +130,31 @@ function PostTable({
     saveCurrent,
     openHashtag,
     openEditor,
+    openPreview,
     moveToDraft,
     deleteRow,
   } = edit;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
-      <table className="type-p-m w-full table-fixed text-left">
+    <div className="@container overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+      <table className="type-p-m w-full table-fixed text-left @max-3xl:stacked-table">
         <colgroup>
-          <col className="w-[10.5rem]" />
-          <col className="w-[7.5rem]" />
-          <col className="w-[14rem]" />
-          <col className="w-[5.5rem]" />
-          <col className="w-[6.5rem]" />
-          <col className="w-[30rem]" />
-          <col className="w-[4.5rem]" />
+          <col className="w-[10rem]" />
           <col />
-          {showScheduleAction ? <col className="w-[6.5rem]" /> : null}
-          <col className="w-[14.5rem]" />
+          <col className="w-[4.5rem]" />
+          <col className="w-[5.5rem]" />
+          <col className="w-[10rem] @6xl:w-[16.5rem]" />
+          <col className="w-[4.5rem]" />
+          <col className="w-[11rem] @4xl:w-[16rem] @6xl:w-[23rem]" />
         </colgroup>
         <thead className="bg-[var(--bg)] text-[var(--muted)]">
           <tr>
-            <th className="type-h5 px-4 py-3 text-left">Date</th>
-            <th className="type-h5 px-4 py-3 text-left">Time</th>
-            <th className="type-h5 px-4 py-3 text-left">Post caption</th>
-            <th className="type-h5 px-4 py-3 text-left">Media</th>
-            <th className="type-h5 px-4 py-3 text-left">Status</th>
-            <th className="type-h5 px-4 py-3 text-left">Hashtags</th>
-            <th className="type-h5 px-4 py-3 text-left">Pinned</th>
-            <th aria-hidden className="p-0" />
-            {showScheduleAction && (
-              <th className="type-h5 px-4 py-3 text-left" />
-            )}
+            <th className="type-h5 px-4 py-3 text-left">Date &amp; time</th>
+            <th className="type-h5 px-3 py-3 text-left">Post caption</th>
+            <th className="type-h5 px-3 py-3 text-left">Media</th>
+            <th className="type-h5 px-3 py-3 text-left">Status</th>
+            <th className="type-h5 px-3 py-3 text-left">Hashtags</th>
+            <th className="type-h5 px-3 py-3 text-left">Pinned</th>
             <th className="type-h5 px-3 py-3 text-left">
               <span className="sr-only">Actions</span>
             </th>
@@ -174,13 +178,15 @@ function PostTable({
               row.thirdComment,
             );
             const caption = truncateCaption(row.title || row.content);
+            const name = caption || "untitled";
+            const status = row.status.toLowerCase();
 
             return (
               <tr
                 key={row.id}
                 data-calendar-interactive
                 data-flip
-                className={`group/row border-t border-[var(--line)] ${
+                className={`group/row border-t border-[var(--line)] transition-colors ${
                   selected || editing ? "bg-[var(--accent-soft)]" : ""
                 }`}
                 onClick={() => {
@@ -188,24 +194,44 @@ function PostTable({
                   void selectRow(row.id);
                 }}
               >
-                <td className="relative whitespace-nowrap px-4 py-3 pr-9 text-left">
+                <td
+                  className={`relative basis-full whitespace-nowrap px-4 py-3 text-left ${
+                    editing ? "pr-2" : "pr-9"
+                  }`}
+                >
                   {editing ? (
-                    <input
-                      type="date"
-                      className="box-border w-full min-w-0 rounded-md border border-[var(--accent)] bg-white px-2 py-1 text-left"
-                      value={draftDate}
-                      onChange={(e) => setDraftDate(e.target.value)}
-                      onClick={(e) => e.stopPropagation()}
-                    />
+                    <div className="flex flex-col gap-1.5">
+                      <input
+                        type="date"
+                        aria-label="Date"
+                        className="box-border w-full min-w-0 rounded-md border border-[var(--accent)] bg-white px-2 py-1 text-left"
+                        value={draftDate}
+                        onChange={(e) => setDraftDate(e.target.value)}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                      <input
+                        type="time"
+                        aria-label="Time"
+                        className="box-border w-full min-w-0 rounded-md border border-[var(--accent)] bg-white px-2 py-1 text-left"
+                        value={draftTime}
+                        onChange={(e) => setDraftTime(e.target.value)}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    </div>
                   ) : (
                     <>
-                      <span className="text-left">
-                        {displayDate || "—"}
-                      </span>
+                      <div className={displayDate ? "" : "text-[var(--muted)]"}>
+                        {displayDate || "No date"}
+                      </div>
+                      {displayTime ? (
+                        <div className="type-p-s text-[var(--muted)]">
+                          {displayTime}
+                        </div>
+                      ) : null}
                       <button
                         type="button"
                         aria-label={`Edit schedule for ${caption || "post"}`}
-                        className="absolute top-1/2 right-2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md border border-[var(--line)] bg-white text-[var(--muted)] opacity-0 shadow-sm transition group-hover/row:opacity-100 hover:border-[var(--accent)] hover:text-[var(--accent)] focus-visible:opacity-100"
+                        className="absolute top-1/2 right-2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md border border-[var(--line)] bg-white text-[var(--muted)] opacity-0 shadow-sm transition @max-3xl:right-0 @max-3xl:size-8 @max-3xl:opacity-100 [@media(hover:none)]:opacity-100 group-hover/row:opacity-100 hover:border-[var(--accent)] hover:text-[var(--accent)] focus-visible:opacity-100"
                         onClick={(e) => {
                           e.stopPropagation();
                           void beginEdit(row.id, date, time);
@@ -220,117 +246,84 @@ function PostTable({
                     </>
                   )}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 text-left">
-                  {editing ? (
-                    <input
-                      type="time"
-                      className="box-border w-full min-w-0 rounded-md border border-[var(--accent)] bg-white px-2 py-1 text-left"
-                      value={draftTime}
-                      onChange={(e) => setDraftTime(e.target.value)}
-                      onClick={(e) => e.stopPropagation()}
-                    />
-                  ) : (
-                    <span className="text-left">
-                      {displayTime || "—"}
-                    </span>
-                  )}
-                </td>
                 <td
-                  className="px-4 py-3 text-left"
+                  className="basis-full px-3 py-3 text-left"
                   title={row.title || row.content}
                 >
-                  <span className="block truncate">{caption || "—"}</span>
+                  <span className="block truncate">
+                    {row.title || row.content || "—"}
+                  </span>
                 </td>
-                <td className="px-4 py-3 text-left text-[var(--muted)]">
+                <td
+                  data-label="Media"
+                  className="px-3 py-3 text-left text-[var(--muted)]"
+                >
                   {media}
                 </td>
-                <td className="px-4 py-3 text-left text-[var(--muted)]">
+                <td
+                  data-label="Status"
+                  className="px-3 py-3 text-left text-[var(--muted)]"
+                >
                   {displayStatus(row, editing, saving)}
                 </td>
-                <td className="px-4 py-3 text-left">
-                  {hashtags.length === 0 ? (
-                    <span className="text-[var(--muted)]">—</span>
-                  ) : (
-                    <div className="flex flex-wrap gap-1.5">
-                      {hashtags.map((tag) => (
-                        <HashtagTag
-                          key={tag.toLowerCase()}
-                          tag={tag}
-                          emphasized={selected || editing}
-                          onClick={openHashtag}
-                        />
-                      ))}
-                    </div>
-                  )}
+                <td className="order-1 basis-full px-3 py-3 text-left">
+                  <HashtagList
+                    tags={hashtags}
+                    emphasized={selected || editing}
+                    onTagClick={openHashtag}
+                  />
                 </td>
-                <td className="px-4 py-3 text-left text-[var(--muted)]">
+                <td
+                  data-label="Pinned"
+                  className="px-3 py-3 text-left text-[var(--muted)]"
+                >
                   {commentCount}
                 </td>
-                <td aria-hidden className="p-0" />
-                {showScheduleAction && (
-                  <td className="px-4 py-3 text-left">
-                    <button
-                      type="button"
-                      disabled={saving}
-                      className="type-btn-s rounded-lg border border-[var(--accent)] bg-[var(--accent-soft)] px-2.5 py-1 text-left text-[var(--accent)] disabled:opacity-50"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void beginEdit(row.id, date, time);
-                      }}
-                    >
-                      Schedule
-                    </button>
-                  </td>
-                )}
-                <td className="px-3 py-3 text-right">
+                <td className="order-2 basis-full px-3 py-3 text-left">
                   {!editing && (
-                    <div className="inline-flex items-center justify-end gap-2">
-                      {row.status.toLowerCase() !== "draft" &&
-                        row.status.toLowerCase() !== "published" && (
-                          <button
-                            type="button"
-                            className="type-btn-s rounded-lg border border-[var(--line)] bg-white px-2.5 py-1 text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
-                            disabled={saving}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void moveToDraft(row);
-                            }}
-                          >
-                            Draft
-                          </button>
-                        )}
-                      <button
-                        type="button"
-                        className="type-btn-s inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-white px-2.5 py-1 text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
-                        disabled={saving}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openEditor(row);
-                        }}
-                      >
-                        <FileEdit
-                          className="size-3.5 shrink-0"
-                          strokeWidth={1.2}
-                          aria-hidden
+                    <div className="flex flex-wrap gap-1 @3xl:justify-end @6xl:gap-2">
+                      {showScheduleAction ? (
+                        <RowActionButton
+                          icon={CalendarClock}
+                          label="Schedule"
+                          description={`Schedule: ${name}`}
+                          disabled={saving}
+                          onClick={() => void beginEdit(row.id, date, time)}
                         />
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="type-btn-s inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-red-700 hover:border-red-400 hover:bg-red-50 disabled:opacity-50"
-                        disabled={saving}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void deleteRow(row);
-                        }}
-                      >
-                        <Trash2
-                          className="size-3.5 shrink-0"
-                          strokeWidth={1.2}
-                          aria-hidden
+                      ) : null}
+                      {status !== "draft" && status !== "published" ? (
+                        <RowActionButton
+                          icon={Undo2}
+                          label="Draft"
+                          description={`Move to drafts: ${name}`}
+                          disabled={saving}
+                          onClick={() => void moveToDraft(row)}
                         />
-                        Delete
-                      </button>
+                      ) : null}
+                      <RowActionButton
+                        primary
+                        icon={Maximize2}
+                        label="Preview"
+                        description={`Preview: ${name}`}
+                        disabled={saving}
+                        onClick={() => openPreview(row)}
+                      />
+                      <RowActionButton
+                        primary
+                        icon={FileEdit}
+                        label="Edit"
+                        description={`Edit: ${name}`}
+                        disabled={saving}
+                        onClick={() => openEditor(row)}
+                      />
+                      <RowActionButton
+                        icon={Trash2}
+                        label="Delete"
+                        description={`Delete: ${name}`}
+                        danger
+                        disabled={saving}
+                        onClick={() => void deleteRow(row)}
+                      />
                     </div>
                   )}
                 </td>
@@ -340,7 +333,7 @@ function PostTable({
           {rows.length === 0 && (
             <tr>
               <td
-                colSpan={colCount}
+                colSpan={7}
                 className="type-p-m px-4 py-10 text-center text-[var(--muted)]"
               >
                 {emptyLabel}
@@ -352,7 +345,7 @@ function PostTable({
       {editingId && rows.some((r) => r.id === editingId) && (
         <div
           data-calendar-interactive
-          className="flex items-center justify-between border-t border-[var(--line)] px-4 py-3"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] px-4 py-3"
         >
           <p className="type-p-s text-[var(--muted)]">
             Only one row edits at a time — switching rows saves the current
@@ -404,6 +397,7 @@ export function CalendarTable({
   const [error, setError] = useState<string | null>(null);
   const [activeHashtag, setActiveHashtag] = useState<string | null>(null);
   const [editorPost, setEditorPost] = useState<PostEditorData | null>(null);
+  const [previewPost, setPreviewPost] = useState<CalendarRow | null>(null);
 
   const draftDateRef = useRef(draftDate);
   const draftTimeRef = useRef(draftTime);
@@ -678,6 +672,7 @@ export function CalendarTable({
     saveCurrent,
     openHashtag,
     openEditor,
+    openPreview: setPreviewPost,
     moveToDraft,
     deleteRow,
   };
@@ -716,6 +711,16 @@ export function CalendarTable({
           tag={activeHashtag}
           posts={matchingPosts}
           onClose={() => setActiveHashtag(null)}
+        />
+      )}
+      {previewPost && (
+        <PostPreviewModal
+          post={previewPost}
+          onClose={() => setPreviewPost(null)}
+          onHashtagClick={(tag) => {
+            setPreviewPost(null);
+            openHashtag(tag);
+          }}
         />
       )}
       {editorPost && (

@@ -12,13 +12,15 @@ import {
   startOfMonth,
   startOfWeek,
 } from "date-fns";
-import { ChevronLeft, ChevronRight, FileText, Image as ImageIcon, Link2, MessageCircle, Video } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileEdit, FileText, Image as ImageIcon, Link2, Maximize2, MessageCircle, Video } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { CalendarRow } from "@/components/CalendarTable";
 import {
   PostEditorModal,
   type PostEditorData,
 } from "@/components/PostEditorModal";
+import { PostPreviewModal } from "@/components/PostPreviewModal";
+import { RowActionButton } from "@/components/RowActionButton";
 import { ScheduleTimeModal } from "@/components/ScheduleTimeModal";
 import {
   countFirstComments,
@@ -121,6 +123,7 @@ export function CalendarMonth({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editorPost, setEditorPost] = useState<PostEditorData | null>(null);
+  const [previewPost, setPreviewPost] = useState<CalendarRow | null>(null);
   const [didDrag, setDidDrag] = useState(false);
   // Optimistic reschedules (post id → new scheduledFor), shown until the
   // router.refresh() after a save brings fresh props. The full page re-render
@@ -421,18 +424,32 @@ export function CalendarMonth({
                         topics: row.topics,
                       });
                     }}
-                    className={`flex cursor-grab items-center justify-between gap-3 border-t border-[var(--line)] px-4 py-3 first:border-t-0 active:cursor-grabbing ${
+                    className={`flex cursor-grab flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-[var(--line)] px-4 py-3 first:border-t-0 active:cursor-grabbing ${
                       dragging ? "opacity-40" : ""
                     }`}
                     title="Click to edit · drag onto a date to schedule"
                   >
-                    <span className="type-label-l min-w-0 truncate">
+                    <span className="type-label-l min-w-0 grow basis-48 truncate">
                       {postLabel(row)}
                     </span>
                     <span className="type-p-s shrink-0 text-[var(--muted)]">
                       {row.scheduledFor
                         ? format(new Date(row.scheduledFor), "MMM d")
                         : "No date"}
+                    </span>
+                    <span className="flex shrink-0 gap-1">
+                      <RowActionButton
+                        icon={Maximize2}
+                        label="Preview"
+                        description={`Preview: ${truncateCaption(postLabel(row))}`}
+                        onClick={() => setPreviewPost(row)}
+                      />
+                      <RowActionButton
+                        icon={FileEdit}
+                        label="Edit"
+                        description={`Edit: ${truncateCaption(postLabel(row))}`}
+                        onClick={() => setEditorPost(row)}
+                      />
                     </span>
                   </li>
                 );
@@ -455,6 +472,12 @@ export function CalendarMonth({
             setError(null);
           }}
           onSave={(time) => void saveTime(time)}
+        />
+      )}
+      {previewPost && (
+        <PostPreviewModal
+          post={previewPost}
+          onClose={() => setPreviewPost(null)}
         />
       )}
       {editorPost && (

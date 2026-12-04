@@ -17,13 +17,11 @@ export const MOTION = {
 
 gsap.defaults(MOTION);
 
-const FLIP_PROPS = "backgroundColor,borderColor,color,opacity";
-
 export function captureFlipState(root: ParentNode | null) {
   if (!root) return null;
   const targets = gsap.utils.toArray<Element>("[data-flip]", root);
   if (targets.length === 0) return null;
-  return Flip.getState(targets, { props: FLIP_PROPS });
+  return Flip.getState(targets);
 }
 
 export function playFlip(state: Flip.FlipState | null) {

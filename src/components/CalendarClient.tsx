@@ -54,8 +54,8 @@ export function CalendarClient({
               aria-hidden
             />
             Click a row to select. Hover and use the pencil on the date cell to
-            edit date/time. Hover a caption and click Edit for the full editor
-            (emojis, footers, @mentions, comments). Click a hashtag to see matching
+            edit date/time. Use Preview to see the post, or Edit for the full
+            editor (emojis, footers, @mentions, comments). Click a hashtag to see matching
             posts. Complete posts stay listed only for the rest of their publish day.
           </p>
           <CalendarTable

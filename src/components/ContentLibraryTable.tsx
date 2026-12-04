@@ -5,12 +5,14 @@ import {
   HashtagPostsModal,
   type HashtagPostSummary,
 } from "@/components/HashtagPostsModal";
+import { HashtagList } from "@/components/HashtagList";
 import { HashtagTag } from "@/components/HashtagTag";
 import {
   MediaLightbox,
   MediaThumbButton,
   type MediaLightboxItem,
 } from "@/components/MediaLightbox";
+import { PostEditorModal } from "@/components/PostEditorModal";
 import {
   PostPreviewModal,
   type PostPreviewData,
@@ -26,7 +28,8 @@ import {
   postMonthKey,
   truncateCaption,
 } from "@/lib/calendar-format";
-import { ExternalLink, Maximize2 } from "lucide-react";
+import { ExternalLink, FileEdit, Maximize2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 export type ContentLibraryRow = {
   id: string;
@@ -93,6 +96,10 @@ function toPreviewStats(row: ContentLibraryRow): PostPreviewStats | null {
 }
 
 const ALL = "all";
+/** Metrics also shown in the preview: dropped from the table when space is tight. */
+const DETAIL_CELL = "@2xl:hidden @5xl:table-cell";
+/** Columns left once DETAIL_CELL ones are hidden; a larger colSpan would add empty columns. */
+const MID_WIDTH_COLUMNS = 9;
 /** Rows rendered up front; more are added as the end of the table scrolls into view. */
 const PAGE_SIZE = 50;
 
@@ -118,10 +125,12 @@ export function ContentLibraryView({
   highlightId?: string | null;
   highlightTag?: string | null;
 }) {
+  const router = useRouter();
   const highlightRef = useRef<HTMLTableRowElement | null>(null);
   const [month, setMonth] = useState<string>(ALL);
   const [lightbox, setLightbox] = useState<MediaLightboxItem | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [editorPost, setEditorPost] = useState<ContentLibraryRow | null>(null);
   const [activeHighlightId, setActiveHighlightId] = useState(highlightId);
   const [activeHashtag, setActiveHashtag] = useState<string | null>(null);
 
@@ -267,7 +276,7 @@ export function ContentLibraryView({
 
       <div className="flex min-h-0 flex-col gap-4 lg:flex-row lg:items-start">
         <nav
-          className="w-full shrink-0 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 lg:w-52"
+          className="flex w-full shrink-0 gap-1 overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2 lg:block lg:w-52"
           aria-label="Filter by month"
         >
           <MonthNavButton
@@ -292,52 +301,24 @@ export function ContentLibraryView({
           )}
         </nav>
 
-        <div className="min-w-0 flex-1 overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface)]">
-          <table className="type-p-m w-full min-w-[68rem] table-fixed text-left">
+        <div className="@container w-full min-w-0 flex-1 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+          <table className="type-p-m w-full table-fixed text-left @max-2xl:stacked-table">
             <thead className="bg-[var(--bg)] text-[var(--muted)]">
               <tr>
-                <th className="type-h5 w-[6.5rem] whitespace-nowrap px-3 py-2.5 text-left">
-                  Date &amp; time
-                </th>
-                <th className="type-h5 w-[4rem] px-2 py-2.5 text-left">
-                  Media
-                </th>
-                <th className="type-h5 w-[7.5rem] px-3 py-2.5 text-left">
-                  Caption
-                </th>
-                <th className="type-h5 w-[8.5rem] px-2 py-2.5 text-left">
-                  Hashtags
-                </th>
-                <th className="type-h5 w-[3.75rem] px-2 py-2.5 text-left">
-                  Impr
-                </th>
-                <th className="type-h5 w-[3.5rem] px-2 py-2.5 text-left">
-                  Eng %
-                </th>
-                <th className="type-h5 w-[3.5rem] px-2 py-2.5 text-left">
-                  Eng
-                </th>
-                <th className="type-h5 w-[3.25rem] px-2 py-2.5 text-left">
-                  Likes
-                </th>
-                <th className="type-h5 w-[3.5rem] px-2 py-2.5 text-left">
-                  Reposts
-                </th>
-                <th className="type-h5 w-[3.75rem] px-2 py-2.5 text-left">
-                  Comments
-                </th>
-                <th className="type-h5 w-[3.25rem] px-2 py-2.5 text-left">
-                  Saves
-                </th>
-                <th className="type-h5 w-[3.25rem] px-2 py-2.5 text-left">
-                  Sends
-                </th>
-                <th className="type-h5 w-[4.25rem] px-2 py-2.5 text-left">
-                  Followers
-                </th>
-                <th className="type-h5 w-[5rem] px-1.5 py-2.5 text-left">
-                  Actions
-                </th>
+                <th className="type-label-m w-[6rem] px-2 py-2.5 text-left">Date &amp; time</th>
+                <th className="type-label-m w-[3.75rem] px-2 py-2.5 text-left">Media</th>
+                <th className="type-label-m px-2 py-2.5 text-left">Caption</th>
+                <th className="type-label-m w-[7.5rem] px-2 py-2.5 text-left">Hashtags</th>
+                <th className="type-label-m w-[3.5rem] px-2 py-2.5 text-left">Impr</th>
+                <th className="type-label-m w-[3.75rem] px-2 py-2.5 text-left">Eng %</th>
+                <th className={`type-label-m w-[3.25rem] px-2 py-2.5 text-left ${DETAIL_CELL}`}>Eng</th>
+                <th className="type-label-m w-[3.25rem] px-2 py-2.5 text-left">Likes</th>
+                <th className={`type-label-m w-[4rem] px-2 py-2.5 text-left ${DETAIL_CELL}`}>Reposts</th>
+                <th className={`type-label-m w-[4.75rem] px-2 py-2.5 text-left ${DETAIL_CELL}`}>Comments</th>
+                <th className={`type-label-m w-[3.25rem] px-2 py-2.5 text-left ${DETAIL_CELL}`}>Saves</th>
+                <th className={`type-label-m w-[3.25rem] px-2 py-2.5 text-left ${DETAIL_CELL}`}>Sends</th>
+                <th className="type-label-m w-[4.75rem] px-2 py-2.5 text-left">Followers</th>
+                <th className="type-label-m w-[5.25rem] px-2 py-2.5 text-left">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -363,12 +344,13 @@ export function ContentLibraryView({
                   <tr
                     key={row.id}
                     id={`post-${row.id}`}
+                    data-no-metrics={toPreviewStats(row) ? undefined : ""}
                     ref={highlighted ? highlightRef : undefined}
                     className={`border-t border-[var(--line)] ${
                       highlighted ? "bg-[var(--accent-soft)]" : ""
                     }`}
                   >
-                    <td className="whitespace-nowrap px-3 py-2.5 text-left">
+                    <td className="whitespace-nowrap px-2 py-2.5 text-left">
                       {when ? (
                         <div>
                           <div>{when.date}</div>
@@ -380,65 +362,82 @@ export function ContentLibraryView({
                         "—"
                       )}
                     </td>
-                    <td className="px-2 py-2.5 text-left">
+                    <td
+                      className={`px-2 py-2.5 text-left ${
+                        row.mediaType || row.mediaUrl ? "" : "@max-2xl:hidden!"
+                      }`}
+                    >
                       <MediaThumbButton
                         item={mediaItem}
                         onOpen={() => setLightbox(mediaItem)}
                       />
                     </td>
                     <td
-                      className="truncate px-3 py-2.5 text-left"
+                      className="basis-full truncate px-2 py-2.5 text-left"
                       title={row.title || row.content}
                     >
-                      {truncateCaption(row.title || row.content) || "—"}
+                      {row.title || row.content || "—"}
                     </td>
-                    <td className="px-2 py-2.5 text-left">
-                      {hashtags.length ? (
-                        <div className="flex flex-wrap gap-1">
-                          {hashtags.slice(0, 4).map((tag) => (
-                            <HashtagTag
-                              key={tag}
-                              tag={tag}
-                              onClick={(t) =>
-                                setActiveHashtag(formatHashtagLabel(t))
-                              }
-                            />
-                          ))}
-                          {hashtags.length > 4 ? (
-                            <span className="type-p-s text-[var(--muted)]">
-                              +{hashtags.length - 4}
-                            </span>
-                          ) : null}
-                        </div>
-                      ) : (
-                        <span className="text-[var(--muted)]">—</span>
-                      )}
+                    <td className="basis-full px-2 py-2.5 text-left">
+                      <HashtagList
+                        tags={hashtags}
+                        onTagClick={(t) =>
+                          setActiveHashtag(formatHashtagLabel(t))
+                        }
+                      />
                     </td>
-                    <td className="tabular-nums px-2 py-2.5 text-left">
+                    <td
+                      data-label="Impr"
+                      className="tabular-nums px-2 py-2.5 text-left"
+                    >
                       {formatCompactNumber(row.impressions)}
                     </td>
-                    <td className="tabular-nums px-2 py-2.5 text-left">
+                    <td
+                      data-label="Eng %"
+                      className="tabular-nums px-2 py-2.5 text-left"
+                    >
                       {engRate}
                     </td>
-                    <td className="tabular-nums px-2 py-2.5 text-left">
+                    <td
+                      data-label="Eng"
+                      className={`tabular-nums px-2 py-2.5 text-left ${DETAIL_CELL}`}
+                    >
                       {formatCompactNumber(row.engagements)}
                     </td>
-                    <td className="tabular-nums px-2 py-2.5 text-left">
+                    <td
+                      data-label="Likes"
+                      className="tabular-nums px-2 py-2.5 text-left"
+                    >
                       {formatCompactNumber(row.likes)}
                     </td>
-                    <td className="tabular-nums px-2 py-2.5 text-left">
+                    <td
+                      data-label="Reposts"
+                      className={`tabular-nums px-2 py-2.5 text-left ${DETAIL_CELL}`}
+                    >
                       {formatCompactNumber(row.reposts)}
                     </td>
-                    <td className="tabular-nums px-2 py-2.5 text-left">
+                    <td
+                      data-label="Comments"
+                      className={`tabular-nums px-2 py-2.5 text-left ${DETAIL_CELL}`}
+                    >
                       {formatCompactNumber(row.comments)}
                     </td>
-                    <td className="tabular-nums px-2 py-2.5 text-left">
+                    <td
+                      data-label="Saves"
+                      className={`tabular-nums px-2 py-2.5 text-left ${DETAIL_CELL}`}
+                    >
                       {formatCompactNumber(row.saves)}
                     </td>
-                    <td className="tabular-nums px-2 py-2.5 text-left">
+                    <td
+                      data-label="Sends"
+                      className={`tabular-nums px-2 py-2.5 text-left ${DETAIL_CELL}`}
+                    >
                       {formatCompactNumber(row.sends)}
                     </td>
-                    <td className="whitespace-nowrap px-2 py-2.5 text-left">
+                    <td
+                      data-label="Followers"
+                      className="whitespace-nowrap px-2 py-2.5 text-left"
+                    >
                       {row.followersAtPublish == null ? (
                         "—"
                       ) : (
@@ -450,7 +449,7 @@ export function ContentLibraryView({
                         </div>
                       )}
                     </td>
-                    <td className="px-1.5 py-2.5 text-left">
+                    <td className="basis-full px-1.5 py-2.5 text-left">
                       <div className="flex items-center gap-0.5">
                         <button
                           type="button"
@@ -461,6 +460,17 @@ export function ContentLibraryView({
                         >
                           <Maximize2 size={14} strokeWidth={1.2} aria-hidden />
                         </button>
+                        {row.status.toLowerCase() === "draft" ? (
+                          <button
+                            type="button"
+                            onClick={() => setEditorPost(row)}
+                            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-md text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] active:scale-[0.98]"
+                            aria-label={`Edit draft: ${truncateCaption(row.title || row.content) || "untitled"}`}
+                            title="Edit"
+                          >
+                            <FileEdit size={14} strokeWidth={1.2} aria-hidden />
+                          </button>
+                        ) : null}
                         {row.linkedinPostUrl ? (
                           <a
                             href={row.linkedinPostUrl}
@@ -481,7 +491,7 @@ export function ContentLibraryView({
               {hasMore && (
                 <tr ref={sentinelRef} aria-hidden>
                   <td
-                    colSpan={14}
+                    colSpan={MID_WIDTH_COLUMNS}
                     className="type-p-s px-4 py-4 text-center text-[var(--muted)]"
                   >
                     Loading more posts…
@@ -491,7 +501,7 @@ export function ContentLibraryView({
               {filtered.length === 0 && (
                 <tr>
                   <td
-                    colSpan={14}
+                    colSpan={MID_WIDTH_COLUMNS}
                     className="type-p-m px-4 py-10 text-center text-[var(--muted)]"
                   >
                     No posts in this view yet.
@@ -529,6 +539,16 @@ export function ContentLibraryView({
           onHashtagClick={(tag) => {
             setPreviewId(null);
             setActiveHashtag(formatHashtagLabel(tag));
+          }}
+        />
+      ) : null}
+      {editorPost ? (
+        <PostEditorModal
+          post={editorPost}
+          onClose={() => setEditorPost(null)}
+          onSaved={() => {
+            setEditorPost(null);
+            router.refresh();
           }}
         />
       ) : null}
@@ -587,7 +607,7 @@ function MonthNavButton({
     <button
       type="button"
       onClick={onClick}
-      className={`type-p-m mb-1 flex h-10 w-full items-center justify-between gap-2 rounded-lg border pl-3 pr-3 text-left transition last:mb-0 ${
+      className={`type-p-m flex h-10 shrink-0 items-center whitespace-nowrap lg:mb-1 lg:w-full justify-between gap-2 rounded-lg border pl-3 pr-3 text-left transition last:mb-0 ${
         active
           ? "type-btn-m border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
           : "type-label-l border-transparent text-[var(--ink)] hover:bg-[var(--bg)]"
