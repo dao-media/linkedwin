@@ -14,16 +14,16 @@ const sourceSans = Source_Sans_3({
   variable: "--font-source-sans",
 });
 
-const title = "LinkedWin — Content HQ";
-
 export async function generateMetadata(): Promise<Metadata> {
-  if (!SANDBOX) return { title, description: "Personal LinkedIn content headquarters" };
+  if (!SANDBOX) return { title: "LinkedWin — Content HQ", description: "Personal LinkedIn content headquarters" };
 
   // The demo's link is shared publicly, so it gets a preview image. Crawlers need a full URL,
   // and the host differs per deploy.
   const host = (await headers()).get("host") ?? "localhost:3000";
+  // Sandbox title formula: "{Project} Sandbox: {What it is} — Dane O'Leary" (50–60 characters).
+  const title = "LinkedWin Sandbox: LinkedIn Post Planner — Dane O'Leary";
   const description =
-    "Try LinkedWin in a read-only demo: plan LinkedIn posts, browse the archive and see what's working.";
+    "Explore a read-only demo of LinkedWin with sample data. Plan LinkedIn posts, search the content archive, and see what's working.";
   const image = {
     url: `https://${host}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/social.jpg`,
     width: 1200,
