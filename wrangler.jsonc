@@ -1,0 +1,11 @@
+{
+  // Public demo sandbox only. A normal install doesn't use this file.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "linkedwin-sandbox",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "d1_databases": [{ "binding": "DB", "database_name": "linkedwin-sandbox" }],
+  "observability": { "enabled": true }
+}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
+import { READ_ONLY_MESSAGE, SANDBOX } from "@/lib/sandbox";
 
 const PUBLIC = [
   "/login",
@@ -25,8 +26,27 @@ function secret() {
   return new TextEncoder().encode(configured.padEnd(32, "0").slice(0, 32));
 }
 
+/** Clone keeps basePath, which `new URL("/login", …)` would drop. */
+function loginUrl(req: NextRequest) {
+  const url = req.nextUrl.clone();
+  url.pathname = "/login";
+  url.search = "";
+  return url;
+}
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  // Public demo: no login, reads only. Endpoints that call outside services are off too.
+  if (SANDBOX) {
+    const readOnly =
+      (req.method === "GET" || req.method === "HEAD") &&
+      !pathname.startsWith("/api/cron") &&
+      !pathname.startsWith("/api/linkedin-mentions");
+    return readOnly
+      ? NextResponse.next()
+      : NextResponse.json({ error: READ_ONLY_MESSAGE }, { status: 403 });
+  }
   if (
     PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
     pathname.startsWith("/_next") ||
@@ -45,7 +65,7 @@ export async function proxy(req: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.redirect(new URL("/login", req.url));
+    return NextResponse.redirect(loginUrl(req));
   }
 
   try {
@@ -55,7 +75,7 @@ export async function proxy(req: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.redirect(new URL("/login", req.url));
+    return NextResponse.redirect(loginUrl(req));
   }
 }
 

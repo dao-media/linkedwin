@@ -11,7 +11,10 @@
     "import:linkedin": "tsx scripts/import-linkedin-analytics.ts",
     "session:capture": "tsx scripts/capture-linkedin-session.ts",
     "session:restore": "tsx scripts/restore-linkedin-session.ts",
-    "activity:sync": "tsx scripts/sync-linkedin-activity.ts"
+    "activity:sync": "tsx scripts/sync-linkedin-activity.ts",
+    "sandbox:build": "tsx scripts/build-sandbox.ts && NEXT_PUBLIC_SANDBOX=1 NEXT_PUBLIC_BASE_PATH=/linkedwin opennextjs-cloudflare build",
+    "sandbox:preview": "npm run sandbox:build && wrangler d1 execute linkedwin-sandbox --local --file data/sandbox/demo.sql && opennextjs-cloudflare preview",
+    "sandbox:deploy": "npm run sandbox:build && opennextjs-cloudflare deploy ${SANDBOX_ROUTE:+--route \"$SANDBOX_ROUTE\"} && wrangler d1 execute linkedwin-sandbox --remote --yes --file data/sandbox/demo.sql"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -24,7 +27,7 @@
     "gsap": "^3.15.0",
     "jose": "^6.2.4",
     "lucide-react": "^1.26.0",
-    "next": "16.2.11",
+    "next": "16.4.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "recharts": "^3.10.0",
@@ -34,6 +37,8 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261202.1",
+    "@opennextjs/cloudflare": "^1.20.19",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -43,9 +48,10 @@
     "csv-parse": "^7.0.1",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
-    "eslint-config-next": "16.2.11",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.171.0"
   },
   "optionalDependencies": {
     "playwright": "^1.52.0"

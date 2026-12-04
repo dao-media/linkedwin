@@ -54,3 +54,8 @@ next-env.d.ts
 
 # Personal Claude notes
 CLAUDE.local.md
+
+# Cloudflare demo sandbox build output
+/.open-next/
+/.wrangler/
+/data/sandbox/

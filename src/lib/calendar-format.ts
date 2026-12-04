@@ -160,12 +160,10 @@ export function normalizeHashtagKey(tag: string): string {
   return tag.trim().replace(/^#/, "").replace(/\s+/g, "").toLowerCase();
 }
 
-/** Always `#lowercase` (spaces collapsed when no leading #). */
+/** Always `#lowercase`. LinkedIn ends a hashtag at punctuation or a space, so both are dropped. */
 export function formatHashtagLabel(tag: string): string {
-  const raw = tag.trim();
-  if (!raw) return "";
-  const body = raw.startsWith("#") ? raw.slice(1) : raw.replace(/\s+/g, "");
-  return `#${body.toLowerCase()}`;
+  const body = tag.replace(/[^\p{L}\p{M}\p{N}_]/gu, "");
+  return body && `#${body.toLowerCase()}`;
 }
 
 /** Lowercase every `#Tag` token in caption text (rest of text unchanged). */
