@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const author = "Dane O'Leary";
   const publishedTime = "2026-07-24T12:00:00Z"; // the project's date, as on its case study
   const image = {
-    url: `https://${host}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/social.jpg`,
+    url: `https://${host}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/social.jpg?v=2`,
     width: 1200,
     height: 630,
     alt: "LinkedWin as a sign on a blue wall, its W covered in LinkedIn posts that stream in from the left",
