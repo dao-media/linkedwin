@@ -24,6 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = "LinkedWin Sandbox: LinkedIn Post Planner — Dane O'Leary";
   const description =
     "Explore a read-only demo of LinkedWin with sample data. Plan LinkedIn posts, search the content archive, and see what's working.";
+  const author = "Dane O'Leary";
+  const publishedTime = "2026-07-24T12:00:00Z"; // the project's date, as on its case study
   const image = {
     url: `https://${host}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/social.jpg`,
     width: 1200,
@@ -33,8 +35,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
+    authors: [{ name: author }],
     robots: { index: false, follow: false },
-    openGraph: { type: "website", siteName: "LinkedWin", title, description, images: [image] },
+    openGraph: { type: "article", publishedTime, authors: [author], siteName: "LinkedWin", title, description, images: [image] },
+    other: { publish_date: publishedTime },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }
