@@ -22,6 +22,7 @@ Designed as a template: anyone clones it, adds their own Turso DB + LinkedIn ses
 | `npm run session:capture` | Headed login → saves Playwright storageState to the DB |
 | `npm run import:linkedin -- <xlsx>` | Import LinkedIn creator analytics export |
 | `npm run db:seed` | Demo data |
+| `npm test` | Unit tests (`src/**/*.test.ts`) |
 
 Every script imports `scripts/_env.ts` first so it loads `.env.local` (and hits the same DB as the app). Exception: `scripts/build-sandbox.ts` must never import it, so demo data can't reach a real DB.
 
@@ -43,7 +44,7 @@ See `.env.example`. `APP_PASSWORD` (required in prod), `LIBSQL_URL` + `LIBSQL_AU
 
 - Session capture: email + password only — Google blocks OAuth in automated browsers
 - LinkedIn's 2026 frontend has no `data-urn` cards: sync keys off `a[href*="/analytics/post-summary/urn:li:activity:"]` (own posts only) + `[data-testid="expandable-text-box"]`; `/recent-activity/shares/` crashes, use `/all/`
-- Social counts are the text of the action buttons (`Reaction button state…`/`Comment`/`Repost` aria-labels); empty = 0
+- Social counts: the scraper collects each control's accessible name (aria-label or aria-labelledby text, e.g. `9 reactions`, `Comment, 8 comments`) and `src/lib/social-counts.ts` parses them (`npm test`). A control that can't be found is `null` (unknown, carried forward), never 0; a run where many posts drop to 0 is distrusted and fails the sync with a warning
 - No named functions inside `page.$$eval` callbacks — tsx injects `__name()`, which doesn't exist in the page
 - `/posts/…-share-<id>` URLs hold a share id, not the activity id — match on `activity:` ids only
 - Activity ids encode publish time: `Number(BigInt(id) >> 22n)` ms

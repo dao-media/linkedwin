@@ -10,13 +10,15 @@ import { db, ensureSchema } from "./db";
 import { metricsSnapshots, posts } from "./schema";
 import { desc, eq } from "drizzle-orm";
 import { invalidateLibrary } from "./library";
+import { SOCIAL, auditSocialCounts, type SocialCounts } from "./social-counts";
 
 export type ScrapedActivity = {
   activityId: string;
   content: string;
   mediaType: "image" | "video" | "document" | null;
   mediaUrl: string | null;
-  metrics?: { impressions: number; reactions: number; comments: number; reposts: number } | null;
+  /** A null social count means "couldn't read it" — the last good value is carried forward. */
+  metrics?: ({ impressions: number } & SocialCounts) | null;
 };
 
 export type IngestResult = {
@@ -26,22 +28,40 @@ export type IngestResult = {
   unchanged: number;
   /** Metric snapshots written (only when numbers changed). */
   metrics: number;
+  /** Something looked wrong with the scraped numbers (likely a LinkedIn markup change). */
+  warnings: string[];
 };
 
-async function recordMetrics(postId: string, m: NonNullable<ScrapedActivity["metrics"]>) {
-  const latest = await db
+async function latestSnapshot(postId: string) {
+  return db
     .select()
     .from(metricsSnapshots)
     .where(eq(metricsSnapshots.postId, postId))
     .orderBy(desc(metricsSnapshots.capturedAt))
     .limit(1)
     .get();
+}
+
+async function recordMetrics(
+  postId: string,
+  m: NonNullable<ScrapedActivity["metrics"]>,
+  distrust: Set<keyof SocialCounts>,
+) {
+  const latest = await latestSnapshot(postId);
+  // Unknown (or distrusted this run) counts keep the last good value instead of dropping to 0
+  const unknown: string[] = [];
+  const v = { reactions: 0, comments: 0, reposts: 0 };
+  for (const [key, col] of SOCIAL) {
+    const scraped = distrust.has(key) ? null : m[key];
+    if (scraped == null) unknown.push(key);
+    v[key] = scraped ?? latest?.[col] ?? 0;
+  }
   if (
     latest &&
     latest.impressions === m.impressions &&
-    latest.likes === m.reactions &&
-    latest.comments === m.comments &&
-    latest.reposts === m.reposts
+    latest.likes === v.reactions &&
+    latest.comments === v.comments &&
+    latest.reposts === v.reposts
   ) {
     return false;
   }
@@ -49,12 +69,17 @@ async function recordMetrics(postId: string, m: NonNullable<ScrapedActivity["met
     id: randomUUID(),
     postId,
     impressions: m.impressions,
-    likes: m.reactions,
-    comments: m.comments,
-    reposts: m.reposts,
-    shares: m.reposts,
-    engagementRate: m.impressions > 0 ? ((m.reactions + m.comments + m.reposts) / m.impressions) * 100 : 0,
-    rawJson: JSON.stringify({ source: "linkedin_activity", ...m }),
+    likes: v.reactions,
+    comments: v.comments,
+    reposts: v.reposts,
+    shares: v.reposts,
+    engagementRate: m.impressions > 0 ? ((v.reactions + v.comments + v.reposts) / m.impressions) * 100 : 0,
+    rawJson: JSON.stringify({
+      source: "linkedin_activity",
+      impressions: m.impressions,
+      ...v,
+      ...(unknown.length ? { carriedForward: unknown } : {}),
+    }),
   });
   return true;
 }
@@ -101,7 +126,7 @@ export async function ingestActivities(
   opts: { dryRun?: boolean } = {},
 ): Promise<IngestResult> {
   await ensureSchema();
-  const result: IngestResult = { seen: items.length, inserted: [], upgraded: [], unchanged: 0, metrics: 0 };
+  const result: IngestResult = { seen: items.length, inserted: [], upgraded: [], unchanged: 0, metrics: 0, warnings: [] };
   if (items.length === 0) return result;
 
   const existing = await db
@@ -123,6 +148,19 @@ export async function ingestActivities(
     if (m) byActivity.set(m[1], e);
   }
   const byId = new Map(existing.map((e) => [e.id, e]));
+
+  // Sanity-check the scraped social counts against each known post's last snapshot
+  const audit = auditSocialCounts(
+    await Promise.all(
+      items
+        .filter((i) => i.metrics)
+        .map(async (i) => {
+          const known = byActivity.get(i.activityId) ?? byId.get(favikonId(i.activityId));
+          return { scraped: i.metrics!, previous: known ? await latestSnapshot(known.id) : undefined };
+        }),
+    ),
+  );
+  result.warnings.push(...audit.warnings);
   const DAY = 86_400_000;
   const claimed = new Set<string>();
   const now = new Date().toISOString();
@@ -165,11 +203,11 @@ export async function ingestActivities(
       await db.insert(posts).values(row);
       existing.push({ ...row });
       byActivity.set(item.activityId, row);
-      if (item.metrics && (await recordMetrics(row.id, item.metrics))) result.metrics += 1;
+      if (item.metrics && (await recordMetrics(row.id, item.metrics, audit.distrust))) result.metrics += 1;
       continue;
     }
 
-    if (!opts.dryRun && item.metrics && (await recordMetrics(match.id, item.metrics))) result.metrics += 1;
+    if (!opts.dryRun && item.metrics && (await recordMetrics(match.id, item.metrics, audit.distrust))) result.metrics += 1;
 
     // No URL = a planned/draft post you've now published, or a lossy import row:
     // adopt the live caption, exact time and URL, and mark it published.

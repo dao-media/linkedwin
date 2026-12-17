@@ -55,6 +55,10 @@ jobs:
         if: steps.config.outputs.ready == 'true'
         run: npm ci
 
+      - name: Unit tests
+        if: steps.config.outputs.ready == 'true'
+        run: npm test
+
       - name: Install Chromium
         if: steps.config.outputs.ready == 'true'
         run: npx playwright install --with-deps chromium

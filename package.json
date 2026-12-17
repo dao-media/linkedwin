@@ -14,7 +14,8 @@
     "activity:sync": "tsx scripts/sync-linkedin-activity.ts",
     "sandbox:build": "tsx scripts/build-sandbox.ts && NEXT_PUBLIC_SANDBOX=1 NEXT_PUBLIC_BASE_PATH=/linkedwin opennextjs-cloudflare build",
     "sandbox:preview": "npm run sandbox:build && wrangler d1 execute linkedwin-sandbox --local --file data/sandbox/demo.sql && opennextjs-cloudflare preview",
-    "sandbox:deploy": "npm run sandbox:build && opennextjs-cloudflare deploy ${SANDBOX_ROUTE:+--route \"$SANDBOX_ROUTE\"} && wrangler d1 execute linkedwin-sandbox --remote --yes --file data/sandbox/demo.sql"
+    "sandbox:deploy": "npm run sandbox:build && opennextjs-cloudflare deploy ${SANDBOX_ROUTE:+--route \"$SANDBOX_ROUTE\"} && wrangler d1 execute linkedwin-sandbox --remote --yes --file data/sandbox/demo.sql",
+    "test": "tsx --test 'src/**/*.test.ts'"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",
