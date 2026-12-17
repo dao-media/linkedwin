@@ -9,6 +9,7 @@ import { ingestActivities, type IngestResult, type ScrapedActivity } from "../sr
 import { getSetting, setSetting } from "../src/lib/settings";
 import { backfillFollowersAtPublish, recordFollowerSnapshot } from "../src/lib/trends";
 import { withContext } from "./linkedin-browser";
+import { parseSocialCounts } from "../src/lib/social-counts";
 
 const LAST_RUN_KEY = "last_activity_sync_at";
 const LAST_RESULT_KEY = "last_activity_sync_result";
@@ -94,18 +95,20 @@ export async function scrape(page: Page, opts: { maxScrolls: number; stopBefore?
         .map((i) => i.getAttribute("src") ?? "")
         .filter((src) => /media\.licdn\.com\/dms\/image/.test(src) && !/profile-displayphoto|company-logo/.test(src));
       const cardText = card.innerText;
-      // Counts live on the action buttons themselves (empty text = 0):
-      // "Reaction button state: Funny" / "React\u2026" \u2192 reactions, "Comment" \u2192 comments, "Repost" \u2192 reposts
+      // Accessible name + visible text of every labelled control; worker/social-counts.ts parses them.
+      // Names come from aria-label or aria-labelledby ("9 reactions", "Comment, 8 comments").
       // (No named helpers in here: tsx injects __name(), which doesn't exist in the page)
-      const buttons = [...card.querySelectorAll("button")];
-      const counts = [/^(Reaction button state|React|Like)\b/i, /^Comment$/i, /^Repost$/i].map((re) => {
-        const b = buttons.find((x) => re.test(x.getAttribute("aria-label") ?? ""));
-        const t = (b?.textContent ?? "").replace(/[^\d]/g, "");
-        return t ? Number(t) : 0;
+      const controls = [...card.querySelectorAll("button, [role=button], a[aria-label], a[aria-labelledby]")].map((el) => {
+        const ids = (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).filter(Boolean);
+        const labelled = ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+        return {
+          name: (el.getAttribute("aria-label") || labelled || el.textContent || "").replace(/\s+/g, " ").trim(),
+          text: (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+        };
       });
       const impressions = /([\d,]+)\s+impressions?/i.exec(cardText)?.[1];
       return {
-        counts,
+        controls,
         impressions: impressions ? Number(impressions.replace(/,/g, "")) : null,
         href: a.getAttribute("href"),
         text: textEl?.innerText ?? "",
@@ -131,10 +134,7 @@ export async function scrape(page: Page, opts: { maxScrolls: number; stopBefore?
       content,
       mediaType: r.doc ? "document" : r.video ? "video" : r.image ? "image" : null,
       mediaUrl: r.image && !r.video && !r.doc ? r.image : null,
-      metrics:
-        r.impressions != null
-          ? { impressions: r.impressions, reactions: r.counts[0] ?? 0, comments: r.counts[1] ?? 0, reposts: r.counts[2] ?? 0 }
-          : null,
+      metrics: r.impressions != null ? { impressions: r.impressions, ...parseSocialCounts(r.controls) } : null,
     });
   }
   const profile = await page.evaluate(() => {
@@ -185,7 +185,15 @@ export async function runAndRecordActivitySync(opts: { dryRun?: boolean; maxScro
       await setSetting(LAST_RUN_KEY, startedAt);
       await setSetting(
         LAST_RESULT_KEY,
-        JSON.stringify({ at: startedAt, ok: true, inserted: result.inserted.length, upgraded: result.upgraded.length, seen: result.seen }),
+        JSON.stringify({
+          at: startedAt,
+          ok: true,
+          inserted: result.inserted.length,
+          upgraded: result.upgraded.length,
+          seen: result.seen,
+          metrics: result.metrics,
+          ...(result.warnings.length ? { warnings: result.warnings } : {}),
+        }),
       );
     }
     return result;

@@ -28,6 +28,12 @@ import("../worker/activity-sync")
     console.log(`${dryRun ? "Would upgrade" : "Upgraded"} ${r.upgraded.length} (lossy caption / missing URL or media):`);
     r.upgraded.forEach((l) => console.log("  ~ " + l));
     if (r.metrics !== undefined) console.log(`Metrics snapshots: ${r.metrics}`);
+    if (r.warnings.length) {
+      // Fail the run (GitHub Actions emails on failure) so a markup change can't zero metrics silently
+      r.warnings.forEach((w) => console.error(`::warning::${w}`));
+      console.error("Metrics look wrong — see warnings above. Posts and impressions were still saved.");
+      process.exit(2);
+    }
   })
   .catch((e) => {
     console.error(e instanceof Error ? e.message : e);

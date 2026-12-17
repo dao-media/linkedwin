@@ -23,6 +23,7 @@ type ActivitySyncResult = {
   upgraded?: number;
   seen?: number;
   error?: string;
+  warnings?: string[];
 };
 
 type SettingsState = {
@@ -331,16 +332,20 @@ export function SettingsForm() {
               tone={
                 !state?.activitySync
                   ? "muted"
-                  : state.activitySync.ok
-                    ? "success"
-                    : "danger"
+                  : !state.activitySync.ok
+                    ? "danger"
+                    : state.activitySync.warnings?.length
+                      ? "accent"
+                      : "success"
               }
             >
               {!state?.activitySync
                 ? "Never run"
-                : state.activitySync.ok
-                  ? "Last run OK"
-                  : "Last run failed"}
+                : !state.activitySync.ok
+                  ? "Last run failed"
+                  : state.activitySync.warnings?.length
+                    ? "Metrics need attention"
+                    : "Last run OK"}
             </StatusPill>
           </div>
           <p className="type-p-s mt-2 text-[var(--muted)]">
@@ -355,6 +360,13 @@ export function SettingsForm() {
               ? ` · ${Number(state.linkedinFollowers).toLocaleString()} followers`
               : ""}
           </p>
+          {state?.activitySync?.ok && state.activitySync.warnings?.length ? (
+            <ul className="type-p-s mt-2 list-disc pl-4 text-[var(--muted)]">
+              {state.activitySync.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          ) : null}
         </div>
 
         <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5">
